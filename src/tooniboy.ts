@@ -9,187 +9,154 @@ const BROWSER_HEADERS = {
   Referer: 'https://tooniboy.xyz/',
 };
 
-// 🎯 Query variations: full title → 3 words → 2 words → 1 word
-function generateQueryVariations(title: string): string[] {
-  const variations: string[] = [];
-  const words = title.split(/\s+/).filter((w) => w.length > 0);
-
-  // From longest to shortest (progressive truncation)
-  for (let i = words.length; i >= 1; i--) {
-    const truncated = words.slice(0, i).join(' ');
-    
-    // With original punctuation
-    variations.push(truncated);
-    
-    // Without apostrophes (Komi Can't → Komi Cant)
-    const noApos = truncated.replace(/['']/g, '');
-    if (noApos !== truncated) variations.push(noApos);
-  }
-
-  // Deduplicate while preserving order
-  return [...new Set(variations)].filter((q) => q.length > 0);
-}
-
-// 🎯 Match Tooniboy's own frontend behavior (plain encodeURIComponent)
-function encodeQuery(query: string): string {
-  return encodeURIComponent(query);
+function encodeQuery(q: string): string {
+  return encodeURIComponent(q);
 }
 
 async function searchDirect(query: string): Promise<TooniboySearchResponse | null> {
   try {
-    const searchUrl = `https://tooniboy.xyz/search/all?q=${encodeQuery(query)}`;
-    const res = await fetchWithTimeout(searchUrl, { headers: BROWSER_HEADERS }, 8000);
-
-    if (!res.ok) {
-      console.log(`[DIRECT] "${query}" → HTTP ${res.status}`);
-      return null;
-    }
-
+    const url = `https://tooniboy.xyz/search/all?q=${encodeQuery(query)}`;
+    const res = await fetchWithTimeout(url, { headers: BROWSER_HEADERS }, 6000);
+    if (!res.ok) return null;
     const text = await res.text();
-    if (text.trim().startsWith('<')) {
-      console.log(`[DIRECT] "${query}" → HTML (blocked)`);
-      return null;
-    }
-
+    if (text.trim().startsWith('<')) return null;
     const json = JSON.parse(text) as TooniboySearchResponse;
-    const count = json.data?.length || 0;
-    console.log(`[DIRECT] "${query}" → ${count} results`);
-
-    return count > 0 ? json : null;
-  } catch (e: any) {
-    console.log(`[DIRECT] "${query}" error: ${e.message}`);
-    return null;
-  }
+    return json.data?.length > 0 ? json : null;
+  } catch { return null; }
 }
 
 async function searchViaScraper(
   query: string,
-  scraperApiKey: string
+  apiKey: string
 ): Promise<TooniboySearchResponse | null> {
   try {
     const targetUrl = `https://tooniboy.xyz/search/all?q=${encodeQuery(query)}`;
     const scraperUrl = `https://api.scrapingant.com/v2/general?url=${encodeURIComponent(
       targetUrl
-    )}&x-api-key=${scraperApiKey}&browser=false&proxy_type=residential`;
+    )}&x-api-key=${apiKey}&browser=false&proxy_type=residential`;
 
-    const res = await fetchWithTimeout(scraperUrl, {}, 15000);
-    if (!res.ok) {
-      console.log(`[SCRAPER-SEARCH] "${query}" → HTTP ${res.status}`);
-      return null;
-    }
-
+    const res = await fetchWithTimeout(scraperUrl, {}, 12000);
+    if (!res.ok) return null;
     const text = await res.text();
-    if (text.trim().startsWith('<')) {
-      console.log(`[SCRAPER-SEARCH] "${query}" → HTML`);
-      return null;
-    }
-
+    if (text.trim().startsWith('<')) return null;
     const json = JSON.parse(text) as TooniboySearchResponse;
-    const count = json.data?.length || 0;
-    console.log(`[SCRAPER-SEARCH] "${query}" → ${count} results`);
-
-    return count > 0 ? json : null;
-  } catch (e: any) {
-    console.log(`[SCRAPER-SEARCH] "${query}" error: ${e.message}`);
-    return null;
-  }
+    return json.data?.length > 0 ? json : null;
+  } catch { return null; }
 }
 
-function extractSlug(
-  originalTitle: string,
-  result: TooniboySearchResponse
-): string | null {
+async function trySearch(
+  query: string,
+  apiKey?: string
+): Promise<TooniboySearchResponse | null> {
+  // Direct first (fast ~500ms)
+  const direct = await searchDirect(query);
+  if (direct) {
+    console.log(`[SEARCH] "${query}" → direct OK`);
+    return direct;
+  }
+
+  // Scraper fallback (~3-5s)
+  if (apiKey) {
+    const scraped = await searchViaScraper(query, apiKey);
+    if (scraped) {
+      console.log(`[SEARCH] "${query}" → scraper OK`);
+      return scraped;
+    }
+  }
+
+  console.log(`[SEARCH] "${query}" → ✗`);
+  return null;
+}
+
+function extractSlug(title: string, result: TooniboySearchResponse): string | null {
   let bestMatch = result.data[0];
   let bestScore = 0;
 
   for (const item of result.data) {
-    const score = getMatchScore(originalTitle, item.title);
-    console.log(`[MATCH] "${item.title}" → ${score.toFixed(1)}`);
+    const score = getMatchScore(title, item.title);
     if (score > bestScore) {
       bestScore = score;
       bestMatch = item;
     }
   }
 
-  if (bestScore < 25) {
-    console.log(`[MATCH] Score too low: ${bestScore.toFixed(1)}`);
-    return null;
-  }
+  if (bestScore < 25) return null;
 
-  const slugMatch = bestMatch.url.match(/\/(?:series|movies)\/([^\/]+)/);
-  const slug = slugMatch ? slugMatch[1] : null;
-  console.log(`[MATCH] ✓ Best: "${bestMatch.title}" → ${slug}`);
-  return slug;
+  const m = bestMatch.url.match(/\/(?:series|movies)\/([^\/]+)/);
+  if (!m) return null;
+  console.log(`[MATCH] "${bestMatch.title}" (${bestScore.toFixed(0)}) → ${m[1]}`);
+  return m[1];
 }
 
 export async function getTooniboySlug(
   title: string,
-  scraperApiKey?: string
+  apiKey?: string
 ): Promise<string | null> {
-  console.log(`\n[TOONIBOY] ═══ Searching for: "${title}" ═══`);
+  console.log(`[SLUG] Searching: "${title}"`);
+  const words = title.split(/\s+/).filter(w => w.length > 0);
+  if (words.length === 0) return null;
 
-  const queries = generateQueryVariations(title);
-  console.log(`[TOONIBOY] Will try ${queries.length} variations:`, queries);
+  const firstWord = words[0];
+  const fullTitle = title;
 
-  for (let i = 0; i < queries.length; i++) {
-    const query = queries[i];
-    console.log(`\n[TOONIBOY] ─── Attempt ${i + 1}/${queries.length}: "${query}" ───`);
+  // 🎯 Phase 1: Parallel [first word, full title] (both direct-first)
+  const [firstWordResult, fullTitleResult] = await Promise.all([
+    trySearch(firstWord, apiKey),
+    fullTitle !== firstWord ? trySearch(fullTitle, apiKey) : Promise.resolve(null),
+  ]);
 
-    // Try scraper first (more reliable for Cloudflare)
-    if (scraperApiKey) {
-      const scrapedResult = await searchViaScraper(query, scraperApiKey);
-      if (scrapedResult) {
-        const slug = extractSlug(title, scrapedResult);
-        if (slug) {
-          console.log(`[TOONIBOY] ✅ FOUND via scraper: "${query}" → ${slug}`);
-          return slug;
-        }
-      }
-    }
-
-    // Fallback to direct
-    const directResult = await searchDirect(query);
-    if (directResult) {
-      const slug = extractSlug(title, directResult);
-      if (slug) {
-        console.log(`[TOONIBOY] ✅ FOUND via direct: "${query}" → ${slug}`);
-        return slug;
-      }
+  // Prefer full title match (more specific), then first word
+  for (const result of [fullTitleResult, firstWordResult]) {
+    if (result) {
+      const slug = extractSlug(title, result);
+      if (slug) return slug;
     }
   }
 
-  console.log(`[TOONIBOY] ❌ No slug found after all ${queries.length} attempts`);
+  // 🎯 Phase 2: More variations sequentially (rare fallback)
+  const moreQueries: string[] = [];
+  for (let i = words.length - 1; i >= 2; i--) {
+    const q = words.slice(0, i).join(' ');
+    if (q !== fullTitle && q !== firstWord) moreQueries.push(q);
+  }
+
+  for (const query of [...new Set(moreQueries)]) {
+    const result = await trySearch(query, apiKey);
+    if (result) {
+      const slug = extractSlug(title, result);
+      if (slug) return slug;
+    }
+  }
+
   return null;
 }
 
 export async function scrapeTooniboyLinks(
   url: string,
-  scraperApiKey: string
+  apiKey: string
 ): Promise<StreamLink[]> {
   try {
     const scraperUrl = `https://api.scrapingant.com/v2/general?url=${encodeURIComponent(
       url
-    )}&x-api-key=${scraperApiKey}&browser=false&proxy_type=residential`;
+    )}&x-api-key=${apiKey}&browser=false&proxy_type=residential`;
 
-    console.log(`[SCRAPE] Fetching: ${url}`);
+    console.log(`[SCRAPE] ${url}`);
     const res = await fetchWithTimeout(scraperUrl, {}, 20000);
-
     if (!res.ok) {
       console.log(`[SCRAPE] HTTP ${res.status}`);
       return [];
     }
 
     const html = await res.text();
-    console.log(`[SCRAPE] HTML: ${html.length} bytes`);
+    console.log(`[SCRAPE] HTML: ${html.length}b`);
 
     const regex = /data-src="(https?:\/\/[^"]+)"/g;
     const links: StreamLink[] = [];
     const seen = new Set<string>();
-    let match;
+    let m;
 
-    while ((match = regex.exec(html)) !== null) {
-      const link = match[1];
-
+    while ((m = regex.exec(html)) !== null) {
+      const link = m[1];
       if (seen.has(link)) continue;
       if (link.match(/\.(jpg|jpeg|png|webp|gif|svg)(\?|$)/i)) continue;
       if (link.includes('/image/')) continue;
@@ -210,17 +177,15 @@ export async function scrapeTooniboyLinks(
         else if (domain.includes('ravok')) serverName = 'Ravok';
         else if (domain.includes('blakite')) serverName = 'Blakite';
         else serverName = domain.split('.')[0];
-      } catch {
-        serverName = 'Server';
-      }
+      } catch {}
 
       links.push({ server: serverName, url: link });
     }
 
-    console.log(`[SCRAPE] ${links.length} streams found`);
+    console.log(`[SCRAPE] ${links.length} streams`);
     return links;
   } catch (e: any) {
-    console.log(`[SCRAPE] Error: ${e.message}`);
+    console.log(`[SCRAPE] ${e.message}`);
     return [];
   }
 }
