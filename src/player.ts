@@ -12,9 +12,9 @@ export function generatePlayerHTML(
 <html>
 <head><meta charset="UTF-8"><title>${title}</title></head>
 <body style="background:#000;color:#fff;font-family:sans-serif;text-align:center;padding:50px;">
-  <h1>No streams found</h1>
+  <h1>😔 No streams found</h1>
   <p>Could not find streams for: <strong>${title}</strong></p>
-  <p>TMDB ID: ${tmdbId} | S${season} E${episode}</p>
+  <p style="color:#888;font-size:13px;">TMDB ID: ${tmdbId} | S${season} E${episode}</p>
 </body>
 </html>`;
   }
@@ -40,7 +40,7 @@ export function generatePlayerHTML(
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { background: #000; color: #fff; font-family: sans-serif; overflow: hidden; height: 100vh; width: 100vw; }
     #player-container { position: relative; width: 100%; height: 100%; }
-    iframe { width: 100%; height: 100%; border: none; }
+    iframe { width: 100%; height: 100%; border: none; display: block; }
     #server-menu {
       position: absolute;
       top: 20px;
@@ -96,7 +96,13 @@ export function generatePlayerHTML(
 </head>
 <body>
   <div id="player-container">
-    <iframe id="video-frame" src="${streams[0].url}" sandbox="allow-scripts allow-same-origin allow-presentation allow-forms allow-popups" allowfullscreen></iframe>
+    <iframe 
+      id="video-frame" 
+      src="${streams[0].url}" 
+      allowfullscreen 
+      allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+      referrerpolicy="no-referrer-when-downgrade"
+    ></iframe>
     <div id="server-menu">
       <span style="font-size:11px; color:#888; margin-bottom:4px;">SELECT SERVER</span>
       ${serverButtons}
