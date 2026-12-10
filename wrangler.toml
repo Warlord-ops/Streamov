@@ -1,7 +1,11 @@
-name = "sandbox-player"
+name = "streamov"
 main = "src/index.ts"
 compatibility_date = "2024-05-01"
 
 [vars]
 TMDB_API_KEY = "5601f7f73da77a7abd6ad983527d85de"
 SCRAPER_API_KEY = "f22ec350b4764a539272a7c323559574"
+
+[[kv_namespaces]]
+binding = "CACHE_KV"
+id = "b84d939745624f1ab6b6dff919d62a56"
