@@ -1,7 +1,6 @@
 import { TooniboySearchResponse, StreamLink } from './types';
 import { getMatchScore, fetchWithTimeout } from './utils';
 
-// 🎯 Search API তে হিট করার কমন হেডার (Cloudflare bypass)
 const BROWSER_HEADERS = {
   'User-Agent':
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -10,29 +9,27 @@ const BROWSER_HEADERS = {
   Referer: 'https://tooniboy.xyz/',
 };
 
-// 🎯 Direct Fetch দিয়ে Search করা
+function encodeQuery(query: string): string {
+  return encodeURIComponent(query)
+    .replace(/'/g, '%27')
+    .replace(/!/g, '%21')
+    .replace(/\(/g, '%28')
+    .replace(/\)/g, '%29');
+}
+
 async function searchDirect(query: string): Promise<TooniboySearchResponse | null> {
   try {
-    // Apostrophe, !, (, ) encode করা (encodeURIComponent এগুলো encode করে না)
-    const encodedQuery = encodeURIComponent(query)
-      .replace(/'/g, '%27')
-      .replace(/!/g, '%21')
-      .replace(/\(/g, '%28')
-      .replace(/\)/g, '%29');
-
-    const searchUrl = `https://tooniboy.xyz/search/all?q=${encodedQuery}`;
+    const searchUrl = `https://tooniboy.xyz/search/all?q=${encodeQuery(query)}`;
     const res = await fetchWithTimeout(searchUrl, { headers: BROWSER_HEADERS }, 8000);
 
     if (!res.ok) {
-      console.log(`[TOONIBOY] Direct fetch failed with status ${res.status}`);
+      console.log(`[TOONIBOY] Direct fetch status ${res.status}`);
       return null;
     }
 
     const text = await res.text();
-    
-    // যদি HTML পেজ আসে (Cloudflare challenge), তাহলে null রিটার্ন
     if (text.trim().startsWith('<')) {
-      console.log(`[TOONIBOY] Got HTML instead of JSON (Cloudflare block?)`);
+      console.log(`[TOONIBOY] Got HTML instead of JSON`);
       return null;
     }
 
@@ -40,31 +37,24 @@ async function searchDirect(query: string): Promise<TooniboySearchResponse | nul
     if (!json.data || json.data.length === 0) return null;
     return json;
   } catch (e: any) {
-    console.log(`[TOONIBOY] Direct fetch error: ${e.message}`);
+    console.log(`[TOONIBOY] Direct error: ${e.message}`);
     return null;
   }
 }
 
-// 🎯 Scraper API দিয়ে Search করা (Fallback)
 async function searchViaScraper(
   query: string,
   scraperApiKey: string
 ): Promise<TooniboySearchResponse | null> {
   try {
-    const encodedQuery = encodeURIComponent(query)
-      .replace(/'/g, '%27')
-      .replace(/!/g, '%21')
-      .replace(/\(/g, '%28')
-      .replace(/\)/g, '%29');
-
-    const targetUrl = `https://tooniboy.xyz/search/all?q=${encodedQuery}`;
+    const targetUrl = `https://tooniboy.xyz/search/all?q=${encodeQuery(query)}`;
     const scraperUrl = `https://api.scrapingant.com/v2/general?url=${encodeURIComponent(
       targetUrl
     )}&x-api-key=${scraperApiKey}&browser=false&proxy_type=residential`;
 
     const res = await fetchWithTimeout(scraperUrl, {}, 15000);
     if (!res.ok) {
-      console.log(`[TOONIBOY] Scraper fetch failed: ${res.status}`);
+      console.log(`[TOONIBOY] Scraper search status ${res.status}`);
       return null;
     }
 
@@ -78,54 +68,47 @@ async function searchViaScraper(
   }
 }
 
-// 🎯 Public: Slug Resolver (Direct → Scraper Fallback)
 export async function getTooniboySlug(
   title: string,
   scraperApiKey?: string
 ): Promise<string | null> {
-  console.log(`[TOONIBOY] Searching for: ${title}`);
+  console.log(`[TOONIBOY] Searching: "${title}"`);
 
-  // Step 1: Direct fetch চেষ্টা
   let result = await searchDirect(title);
 
-  // Step 2: Direct ফেইল করলে Scraper API দিয়ে চেষ্টা
   if (!result && scraperApiKey) {
-    console.log(`[TOONIBOY] Direct failed, trying Scraper API...`);
+    console.log(`[TOONIBOY] Direct failed, trying Scraper...`);
     result = await searchViaScraper(title, scraperApiKey);
   }
 
   if (!result || !result.data || result.data.length === 0) {
-    console.log(`[TOONIBOY] No results for: ${title}`);
+    console.log(`[TOONIBOY] No results`);
     return null;
   }
 
-  // Step 3: Fuzzy Match করে সেরা result বেছে নাও
   let bestMatch = result.data[0];
   let bestScore = 0;
 
   for (const item of result.data) {
     const score = getMatchScore(title, item.title);
-    console.log(`[TOONIBOY] Candidate: "${item.title}" | Score: ${score.toFixed(1)}`);
+    console.log(`[TOONIBOY] "${item.title}" → ${score.toFixed(1)}`);
     if (score > bestScore) {
       bestScore = score;
       bestMatch = item;
     }
   }
 
-  console.log(`[TOONIBOY] Best: "${bestMatch.title}" | Score: ${bestScore.toFixed(1)}`);
-
   if (bestScore < 30) {
-    console.log(`[TOONIBOY] Score too low (<30), rejecting`);
+    console.log(`[TOONIBOY] Score too low: ${bestScore}`);
     return null;
   }
 
   const slugMatch = bestMatch.url.match(/\/(?:series|movies)\/([^\/]+)/);
   const slug = slugMatch ? slugMatch[1] : null;
-  console.log(`[TOONIBOY] Extracted slug: ${slug}`);
+  console.log(`[TOONIBOY] Slug: ${slug}`);
   return slug;
 }
 
-// 🎯 Episode Page Scraper (Embed Links)
 export async function scrapeTooniboyLinks(
   url: string,
   scraperApiKey: string
@@ -135,13 +118,17 @@ export async function scrapeTooniboyLinks(
       url
     )}&x-api-key=${scraperApiKey}&browser=false&proxy_type=residential`;
 
-    const res = await fetchWithTimeout(scraperUrl, {}, 15000);
+    console.log(`[SCRAPE] Fetching: ${url}`);
+    const res = await fetchWithTimeout(scraperUrl, {}, 20000);
+
     if (!res.ok) {
-      console.log(`[SCRAPE] Failed to fetch episode page: ${res.status}`);
+      console.log(`[SCRAPE] Scraper API status ${res.status}`);
       return [];
     }
 
     const html = await res.text();
+    console.log(`[SCRAPE] HTML length: ${html.length}`);
+
     const regex = /data-src="(https?:\/\/[^"]+)"/g;
     const links: StreamLink[] = [];
     const seen = new Set<string>();
@@ -149,15 +136,13 @@ export async function scrapeTooniboyLinks(
 
     while ((match = regex.exec(html)) !== null) {
       const link = match[1];
-      if (seen.has(link)) continue;
 
-      if (
-        !link.includes('embed') &&
-        !link.includes('player') &&
-        !link.includes('video')
-      ) {
-        continue;
-      }
+      // 🎯 Filter: শুধু ভিডিও সার্ভার URL রাখব, ইমেজ/থাম্বনেইল বাদ
+      if (seen.has(link)) continue;
+      if (link.match(/\.(jpg|jpeg|png|webp|gif|svg)(\?|$)/i)) continue;
+      if (link.includes('/image/')) continue;
+      if (link.includes('image.tmdb.org')) continue;
+      if (link.includes('animesalt.cx/wp-content/uploads')) continue;
 
       seen.add(link);
 
