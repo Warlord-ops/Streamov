@@ -1,0 +1,7 @@
+name = "sandbox-player"
+main = "src/index.ts"
+compatibility_date = "2024-05-01"
+
+[vars]
+TMDB_API_KEY = "5601f7f73da77a7abd6ad983527d85de"
+SCRAPER_API_KEY = "f22ec350b4764a539272a7c323559574"
