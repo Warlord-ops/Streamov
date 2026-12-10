@@ -9,17 +9,7 @@ export default {
     const path = url.pathname;
 
     try {
-      // 🎯 DEBUG ROUTE: Tooniboy Search API টেস্ট করার জন্য
-      if (path.startsWith('/debug/search/')) {
-        const query = decodeURIComponent(path.replace('/debug/search/', ''));
-        const slug = await getTooniboySlug(query, env.SCRAPER_API_KEY);
-        return new Response(
-          JSON.stringify({ query, slug, found: !!slug }, null, 2),
-          { headers: { 'Content-Type': 'application/json' } }
-        );
-      }
-
-      // 🎯 DEBUG ROUTE: TMDB Info টেস্ট করার জন্য
+      // 🎯 DEBUG: TMDB Info
       if (path.startsWith('/debug/tmdb/')) {
         const tmdbId = path.replace('/debug/tmdb/', '');
         try {
@@ -35,6 +25,42 @@ export default {
         }
       }
 
+      // 🎯 DEBUG: Search
+      if (path.startsWith('/debug/search/')) {
+        const query = decodeURIComponent(path.replace('/debug/search/', ''));
+        const slug = await getTooniboySlug(query, env.SCRAPER_API_KEY);
+        return new Response(
+          JSON.stringify({ query, slug, found: !!slug }, null, 2),
+          { headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      // 🎯 DEBUG: Scrape
+      if (path.startsWith('/debug/scrape/')) {
+        const parts = path.replace('/debug/scrape/', '').split('/');
+        const slug = parts[0];
+        const season = parts[1] || '1';
+        const episode = parts[2] || '1';
+        const tooniboyUrl = `https://tooniboy.xyz/episode/${slug}-${season}x${episode}/`;
+
+        console.log(`[DEBUG] Scraping: ${tooniboyUrl}`);
+        const startTime = Date.now();
+        const streams = await scrapeTooniboyLinks(tooniboyUrl, env.SCRAPER_API_KEY);
+        const elapsed = Date.now() - startTime;
+
+        return new Response(
+          JSON.stringify({
+            tooniboy_url: tooniboyUrl,
+            elapsed_ms: elapsed,
+            scraper_key_set: !!env.SCRAPER_API_KEY,
+            streams_count: streams.length,
+            streams,
+          }, null, 2),
+          { headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      // 🎯 MAIN ROUTES
       if (path.startsWith('/tv/')) {
         const parts = path.split('/').filter((p) => p);
         if (parts.length !== 4) {
@@ -55,15 +81,18 @@ export default {
 
       return new Response(
         `Sandbox Player
-         Routes:
-         - /tv/{tmdb_id}/{season}/{episode}
-         - /movie/{tmdb_id}
-         - /debug/tmdb/{tmdb_id}
-         - /debug/search/{query}`,
+Routes:
+- /tv/{tmdb_id}/{season}/{episode}
+- /movie/{tmdb_id}
+
+Debug:
+- /debug/tmdb/{tmdb_id}
+- /debug/search/{query}
+- /debug/scrape/{slug}/{season}/{episode}`,
         { status: 200 }
       );
     } catch (err: any) {
-      console.error(`[INDEX] Fatal error: ${err.message}`);
+      console.error(`[INDEX] Fatal: ${err.message}`);
       return new Response(`Error: ${err.message}`, { status: 500 });
     }
   },
@@ -79,7 +108,7 @@ async function handleRequest(
 ): Promise<Response> {
   const cacheKey = `embed:${type}:${tmdbId}:${season}:${episode}`;
 
-  // 🎯 KV Cache Check
+  // 🎯 1. KV Cache Check
   if (env.CACHE_KV) {
     const cached = await env.CACHE_KV.get(cacheKey);
     if (cached) {
@@ -93,54 +122,44 @@ async function handleRequest(
     console.log(`[CACHE] MISS: ${cacheKey}`);
   }
 
-  // 🎯 TMDB Info
+  // 🎯 2. TMDB
   const tmdbData = await getTMDBInfo(tmdbId, type, env.TMDB_API_KEY);
   const title = type === 'tv' ? tmdbData.name || '' : tmdbData.title || '';
+  if (!title) throw new Error('Title not found in TMDB');
+  console.log(`[TMDB] "${title}"`);
 
-  if (!title) {
-    throw new Error('Title not found in TMDB');
-  }
-  console.log(`[TMDB] Title: "${title}"`);
-
-  // 🎯 Tooniboy Search (with Scraper fallback)
+  // 🎯 3. Tooniboy Search
   const slug = await getTooniboySlug(title, env.SCRAPER_API_KEY);
   if (!slug) {
-    const html = generatePlayerHTML(
-      [],
-      `${title} (Not on Tooniboy)`,
-      tmdbId,
-      season,
-      episode
+    return new Response(
+      generatePlayerHTML([], `${title} (Not on Tooniboy)`, tmdbId, season, episode),
+      { headers: { 'Content-Type': 'text/html; charset=utf-8' } }
     );
-    return new Response(html, {
-      headers: { 'Content-Type': 'text/html; charset=utf-8' },
-    });
   }
 
-  // 🎯 Episode/Movie URL Construct
-  let tooniboyUrl = '';
-  if (type === 'tv') {
-    tooniboyUrl = `https://tooniboy.xyz/episode/${slug}-${season}x${episode}/`;
-  } else {
-    tooniboyUrl = `https://tooniboy.xyz/movies/${slug}/`;
-  }
-  console.log(`[URL] Tooniboy: ${tooniboyUrl}`);
+  // 🎯 4. Build URL
+  const tooniboyUrl =
+    type === 'tv'
+      ? `https://tooniboy.xyz/episode/${slug}-${season}x${episode}/`
+      : `https://tooniboy.xyz/movies/${slug}/`;
+  console.log(`[URL] ${tooniboyUrl}`);
 
-  // 🎯 Scrape Embed Links
+  // 🎯 5. Scrape
   const streams = await scrapeTooniboyLinks(tooniboyUrl, env.SCRAPER_API_KEY);
 
-  // 🎯 Cache Save (TTL: 3 days)
+  // 🎯 6. Cache Save (3 days)
   if (env.CACHE_KV && streams.length > 0) {
-    const cacheData = JSON.stringify({ streams, title });
     ctx.waitUntil(
-      env.CACHE_KV.put(cacheKey, cacheData, { expirationTtl: 259200 })
+      env.CACHE_KV.put(cacheKey, JSON.stringify({ streams, title }), {
+        expirationTtl: 259200,
+      })
     );
     console.log(`[CACHE] SAVED: ${cacheKey} (${streams.length} streams)`);
   }
 
-  // 🎯 Render Player
-  const html = generatePlayerHTML(streams, title, tmdbId, season, episode);
-  return new Response(html, {
-    headers: { 'Content-Type': 'text/html; charset=utf-8' },
-  });
+  // 🎯 7. Render
+  return new Response(
+    generatePlayerHTML(streams, title, tmdbId, season, episode),
+    { headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+  );
 }
