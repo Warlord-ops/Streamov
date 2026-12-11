@@ -14,14 +14,14 @@ const getLoadingHTML = () => `
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <style>
-    body { margin: 0; background: #000; display: flex; align-items: center; justify-content: center; height: 100vh; font-family: system-ui, sans-serif; color: #fff; }
-    .loader { width: 50px; height: 50px; border: 4px solid rgba(255,255,255,0.1); border-top-color: #fff; border-radius: 50%; animation: spin 1s linear infinite; }
+    body { margin: 0; background: #000; display: flex; align-items: center; justify-content: center; height: 100vh; font-family: system-ui, sans-serif; color: #fff; overflow: hidden; }
+    .loader { width: 50px; height: 50px; border: 4px solid rgba(255,255,255,0.1); border-top-color: #fff; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto; }
     @keyframes spin { 100% { transform: rotate(360deg); } }
-    p { margin-top: 20px; font-size: 14px; letter-spacing: 1px; color: #888; text-transform: uppercase; }
+    p { margin-top: 20px; font-size: 14px; letter-spacing: 1px; color: #888; text-transform: uppercase; text-align: center; }
   </style>
 </head>
 <body>
-  <div style="text-align:center;">
+  <div>
     <div class="loader"></div>
     <p>Fetching Streams...</p>
   </div>
@@ -46,13 +46,22 @@ export default {
       ctx.waitUntil((async () => {
         try {
           const finalHTML = await processLogic();
-          // পুরো লোডিং DOM কে রিপ্লেস করতে জাভাস্ক্রিপ্ট ইনজেক্ট করছি
+          
+          // 🚨 Base64 Encoding: ব্রাউজারের কোনো সিনট্যাক্স এরর এড়াতে
+          const base64HTML = btoa(unescape(encodeURIComponent(finalHTML)));
+          
           const replaceScript = `<script>
-            const htmlContent = ${JSON.stringify(finalHTML)};
-            document.open();
-            document.write(htmlContent);
-            document.close();
+            try {
+              const b64 = "${base64HTML}";
+              const htmlContent = decodeURIComponent(escape(atob(b64)));
+              document.open();
+              document.write(htmlContent);
+              document.close();
+            } catch (err) {
+              document.body.innerHTML = '<h1 style="color:red;text-align:center;margin-top:50px;">Error loading player</h1>';
+            }
           </script>`;
+          
           await writer.write(encoder.encode(replaceScript));
         } catch (e: any) {
           await writer.write(encoder.encode(`<script>alert("Error: ${e.message}");</script>`));
@@ -91,7 +100,7 @@ export default {
           const tmdbData = await getTMDBInfo(tmdbId, type);
           const title = type === 'tv' ? tmdbData.name || '' : tmdbData.title || '';
 
-          // ৩. Tooniboy স্ক্র্যাপ (শুধু অ্যানিমের জন্য কাজ করবে, মুভিতে খালি আসতে পারে)
+          // ৩. Tooniboy স্ক্র্যাপ
           let scrapedStreams: StreamLink[] = [];
           try {
             const slug = await getTooniboySlug(title);
@@ -101,7 +110,7 @@ export default {
             }
           } catch (e) {}
 
-          // ৪. পাবলিক এম্বেড (সবসময় কাজ করবে)
+          // ৪. পাবলিক এম্বেড
           const embedStreams = getTmdbEmbeds(tmdbId, type, season, episode);
           
           // ৫. মার্জ
