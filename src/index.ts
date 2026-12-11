@@ -47,7 +47,12 @@ export default {
         try {
           const finalHTML = await processLogic();
           // পুরো লোডিং DOM কে রিপ্লেস করতে জাভাস্ক্রিপ্ট ইনজেক্ট করছি
-          const replaceScript = `<script>document.open();document.write(\`${finalHTML.replace(/`/g, '\\`').replace(/\$/g, '\\$')}\`);document.close();</script>`;
+          const replaceScript = `<script>
+            const htmlContent = ${JSON.stringify(finalHTML)};
+            document.open();
+            document.write(htmlContent);
+            document.close();
+          </script>`;
           await writer.write(encoder.encode(replaceScript));
         } catch (e: any) {
           await writer.write(encoder.encode(`<script>alert("Error: ${e.message}");</script>`));
