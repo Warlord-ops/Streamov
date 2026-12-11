@@ -44,8 +44,8 @@ export function generatePlayerHTML(
   <title>${title || 'Stream'}</title>
   <style>
     :root {
-      --glass-bg: rgba(20, 20, 25, 0.65);
-      --glass-border: rgba(255, 255, 255, 0.12);
+      --glass-bg: rgba(20, 20, 25, 0.75);
+      --glass-border: rgba(255, 255, 255, 0.15);
       --text-main: #f3f4f6;
       --text-muted: #9ca3af;
       --active-bg: rgba(255, 255, 255, 0.15);
@@ -65,9 +65,8 @@ export function generatePlayerHTML(
       background: var(--glass-bg); backdrop-filter: blur(16px) saturate(150%);
       border: 1px solid var(--glass-border); border-radius: 50%; z-index: 1000;
       display: flex; align-items: center; justify-content: center; cursor: pointer;
-      opacity: 0.5; transition: opacity 0.3s, transform 0.2s; touch-action: none;
+      opacity: 0.6; touch-action: none; /* Prevents touch scroll on the button itself */
     }
-    #float-btn:hover { opacity: 1; transform: scale(1.05); }
     #float-btn svg { width: 20px; height: 20px; fill: #fff; }
 
     /* 🌟 Server Menu Box */
@@ -76,15 +75,15 @@ export function generatePlayerHTML(
       background: var(--glass-bg); backdrop-filter: blur(20px) saturate(180%);
       border: 1px solid var(--glass-border); border-radius: 16px; padding: 12px;
       display: flex; flex-direction: column; gap: 10px; z-index: 999;
-      box-shadow: 0 10px 40px rgba(0,0,0,0.6); transition: opacity 0.3s, transform 0.3s;
-      transform-origin: top right; overscroll-behavior: contain;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+      overscroll-behavior: contain;
     }
-    .hidden { opacity: 0; transform: scale(0.95); pointer-events: none; }
+    .hidden { display: none !important; }
 
     /* Close Button & Header */
     .menu-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 4px; border-bottom: 1px solid var(--glass-border); }
     .menu-title { font-size: 11px; letter-spacing: 1px; color: var(--text-muted); text-transform: uppercase; }
-    .close-btn { background: none; border: none; color: #ccc; font-size: 18px; cursor: pointer; padding: 0 4px; transition: color 0.2s; }
+    .close-btn { background: none; border: none; color: #ccc; font-size: 18px; cursor: pointer; padding: 0 4px; }
     .close-btn:hover { color: #fff; }
 
     /* Tabs Container */
@@ -92,13 +91,13 @@ export function generatePlayerHTML(
     .tabs-container::-webkit-scrollbar { display: none; }
     .tab-btn {
       background: rgba(255, 255, 255, 0.05); border: 1px solid transparent; color: var(--text-muted);
-      padding: 8px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: all 0.2s;
+      padding: 8px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
     }
     .tab-btn.active { background: rgba(255, 255, 255, 0.15); color: #fff; border-color: rgba(255,255,255,0.2); }
     .tab-btn.dead { color: #ef4444; background: var(--red-glow); border-color: rgba(239,68,68,0.3); }
 
     /* Server List Area */
-    .server-content { display: none; flex-direction: column; gap: 12px; overflow-y: auto; padding-right: 4px; }
+    .server-content { display: none; flex-direction: column; gap: 12px; overflow-y: auto; padding-right: 4px; max-height: 300px; }
     .server-content.active { display: flex; }
     
     /* Custom Scrollbar */
@@ -114,50 +113,17 @@ export function generatePlayerHTML(
     .srv-btn {
       background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.05); color: #ddd;
       padding: 10px; border-radius: 10px; font-size: 12px; font-weight: 500; cursor: pointer;
-      transition: all 0.2s; text-align: left; display: flex; align-items: center; justify-content: space-between;
+      text-align: left; display: flex; align-items: center; justify-content: space-between;
     }
-    .srv-btn:hover { background: rgba(255,255,255,0.1); color: #fff; transform: translateY(-1px); }
     .srv-btn.active { background: var(--active-bg); color: #fff; border-color: rgba(255,255,255,0.3); font-weight: 700; }
-    
-    /* Green Dot for Active Server */
-    .green-dot { display: none; width: 6px; height: 6px; background: #10b981; border-radius: 50%; box-shadow: 0 0 6px #10b981; }
-    .srv-btn.active .green-dot { display: block; }
 
     .empty-msg { font-size: 12px; color: #ef4444; text-align: center; padding: 10px; font-style: italic; }
-
-    /* Loading Spinner */
-    #spinner {
-      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 100;
-      width: 40px; height: 40px; border: 3px solid rgba(255,255,255,0.1); border-top-color: #fff;
-      border-radius: 50%; animation: spin 1s linear infinite; display: none;
-    }
-    @keyframes spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
-
-    /* Toast Notification */
-    #toast {
-      position: absolute; top: 20px; left: 50%; transform: translateX(-50%) translateY(-20px); z-index: 2000;
-      background: var(--glass-bg); backdrop-filter: blur(10px); border: 1px solid var(--glass-border);
-      padding: 8px 16px; border-radius: 30px; font-size: 12px; font-weight: 600; opacity: 0;
-      transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); pointer-events: none;
-    }
-    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-
-    /* Drag Mode Popup */
-    #drag-popup {
-      position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 2000;
-      background: rgba(0, 122, 255, 0.8); backdrop-filter: blur(10px); color: #fff;
-      padding: 8px 16px; border-radius: 30px; font-size: 12px; font-weight: 600; display: none;
-    }
 
   </style>
 </head>
 <body>
   <div id="player-wrapper">
-    <iframe id="video-frame" src="${streams[0]?.url || ''}" allowfullscreen allow="autoplay; fullscreen; encrypted-media"></iframe>
-    
-    <div id="spinner"></div>
-    <div id="toast">Server Changed</div>
-    <div id="drag-popup">Drag mode active</div>
+    <iframe id="video-frame" src="${streams[0]?.url || ''}" allowfullscreen allow="autoplay; fullscreen; encrypted-media; picture-in-picture"></iframe>
 
     <div id="float-btn">
       <svg viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
@@ -212,124 +178,109 @@ export function generatePlayerHTML(
     const floatBtn = document.getElementById('float-btn');
     const menu = document.getElementById('server-menu');
     const iframe = document.getElementById('video-frame');
-    const spinner = document.getElementById('spinner');
-    const toast = document.getElementById('toast');
-    const dragPopup = document.getElementById('drag-popup');
     
-    let autoHideTimer;
-    let isDragging = false;
-    let pressTimer;
-
-    // 🎯 Load Saved Position
+    // 🎯 Load Saved Position with Boundaries check (Fixes lost button)
+    const btnSize = 44;
     const savedPos = localStorage.getItem('btn_pos');
     if (savedPos) {
       const { x, y } = JSON.parse(savedPos);
-      floatBtn.style.left = x + 'px';
-      floatBtn.style.top = y + 'px';
-      floatBtn.style.right = 'auto';
+      // Check if the saved position is within the screen
+      if (x >= 0 && x <= window.innerWidth - btnSize && y >= 0 && y <= window.innerHeight - btnSize) {
+        floatBtn.style.left = x + 'px';
+        floatBtn.style.top = y + 'px';
+        floatBtn.style.right = 'auto';
+      } else {
+        localStorage.removeItem('btn_pos'); // Clear invalid position
+      }
     }
 
-    // 🎯 Menu Open/Close Logic
+    // 🎯 Menu Logic
     function toggleMenu() {
       if (menu.classList.contains('hidden')) {
         menu.classList.remove('hidden');
-        resetAutoHide();
       } else {
-        closeMenu();
+        menu.classList.add('hidden');
       }
     }
     function closeMenu() {
       menu.classList.add('hidden');
-      clearTimeout(autoHideTimer);
-    }
-    function resetAutoHide() {
-      clearTimeout(autoHideTimer);
-      autoHideTimer = setTimeout(() => { closeMenu(); }, 30000); // 30s
     }
 
-    // 🎯 Tab Switching
     function switchTab(tabId, btn) {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       document.querySelectorAll('.server-content').forEach(c => c.classList.remove('active'));
       document.getElementById('tab-' + tabId).classList.add('active');
-      resetAutoHide();
     }
 
-    // 🎯 Server Switch Logic
     function switchServer(url, btn, serverName) {
       document.querySelectorAll('.srv-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       
-      spinner.style.display = 'block';
-      iframe.src = ''; // Force reset
-      
-      setTimeout(() => {
-        iframe.src = url;
-        setTimeout(() => { spinner.style.display = 'none'; }, 1500); // Fallback hide
-      }, 50);
-
-      // Toast
-      toast.innerText = \`Switched to \${serverName}\`;
-      toast.classList.add('show');
-      setTimeout(() => { toast.classList.remove('show'); }, 3000);
+      // 🎯 Directly change iframe src (No loading screen, No setTimeout delay)
+      iframe.src = url;
       
       closeMenu();
     }
 
-    // 🎯 Drag & Tap Logic (Float Button)
-    const startPress = (e) => {
+    // 🎯 Pointer Events for Tap & Drag (Fixes touch issues)
+    let pressTimer;
+    let isDragging = false;
+    let startX, startY, initialX, initialY;
+
+    floatBtn.addEventListener('pointerdown', (e) => {
+      // Ignore right clicks
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      
+      e.preventDefault(); // Prevents text selection & scroll during drag
+      
+      startX = e.clientX;
+      startY = e.clientY;
+      initialX = floatBtn.offsetLeft;
+      initialY = floatBtn.offsetTop;
+      
+      // Long press to drag (2 seconds)
       pressTimer = setTimeout(() => {
         isDragging = true;
-        dragPopup.style.display = 'block';
-        setTimeout(() => { dragPopup.style.display = 'none'; }, 4000);
+        floatBtn.style.opacity = '1'; // Visual cue for drag mode
       }, 2000);
-    };
+    });
 
-    const cancelPress = () => { clearTimeout(pressTimer); };
-
-    floatBtn.addEventListener('mousedown', startPress);
-    floatBtn.addEventListener('touchstart', startPress);
-    floatBtn.addEventListener('mouseup', () => { if (!isDragging) toggleMenu(); cancelPress(); });
-    floatBtn.addEventListener('touchend', () => { if (!isDragging) toggleMenu(); cancelPress(); });
-
-    // Drag Movement
-    let startX, startY;
-    floatBtn.addEventListener('mousedown', (e) => { startX = e.clientX; startY = e.clientY; });
-    document.addEventListener('mousemove', (e) => {
+    window.addEventListener('pointermove', (e) => {
       if (isDragging) {
-        floatBtn.style.left = (e.clientX - 22) + 'px';
-        floatBtn.style.top = (e.clientY - 22) + 'px';
+        let newX = initialX + (e.clientX - startX);
+        let newY = initialY + (e.clientY - startY);
+
+        // 🎯 Boundary limits (Keeps button on screen)
+        if (newX < 0) newX = 0;
+        if (newY < 0) newY = 0;
+        if (newX > window.innerWidth - btnSize) newX = window.innerWidth - btnSize;
+        if (newY > window.innerHeight - btnSize) newY = window.innerHeight - btnSize;
+
+        floatBtn.style.left = newX + 'px';
+        floatBtn.style.top = newY + 'px';
         floatBtn.style.right = 'auto';
       }
     });
-    document.addEventListener('mouseup', () => {
+
+    window.addEventListener('pointerup', (e) => {
+      clearTimeout(pressTimer);
+      
       if (isDragging) {
+        // Drag ended
         isDragging = false;
-        localStorage.setItem('btn_pos', JSON.stringify({ x: parseInt(floatBtn.style.left), y: parseInt(floatBtn.style.top) }));
+        floatBtn.style.opacity = '0.6';
+        // Save new position
+        localStorage.setItem('btn_pos', JSON.stringify({ x: floatBtn.offsetLeft, y: floatBtn.offsetTop }));
+      } else {
+        // It was a tap (less than 2s)
+        // Only toggle if the pointer didn't move much
+        if (Math.abs(e.clientX - startX) < 10 && Math.abs(e.clientY - startY) < 10) {
+          toggleMenu();
+        }
       }
     });
 
-    // Touch Support for Drag
-    floatBtn.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; startY = e.touches[0].clientY; });
-    document.addEventListener('touchmove', (e) => {
-      if (isDragging) {
-        floatBtn.style.left = (e.touches[0].clientX - 22) + 'px';
-        floatBtn.style.top = (e.touches[0].clientY - 22) + 'px';
-        floatBtn.style.right = 'auto';
-      }
-    });
-    document.addEventListener('touchend', () => {
-       if (isDragging) {
-        isDragging = false;
-        localStorage.setItem('btn_pos', JSON.stringify({ x: parseInt(floatBtn.style.left), y: parseInt(floatBtn.style.top) }));
-      }
-    });
-
-    // Pause timer on interaction
-    menu.addEventListener('mouseenter', () => clearTimeout(autoHideTimer));
-    menu.addEventListener('touchstart', () => clearTimeout(autoHideTimer));
-    menu.addEventListener('mouseleave', () => resetAutoHide());
   </script>
 </body>
 </html>`;
