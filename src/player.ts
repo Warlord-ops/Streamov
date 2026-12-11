@@ -181,7 +181,7 @@ export function generatePlayerHTML(
       </div>
 
       <div class="server-content ${type === 'ani' ? (reanimeStreams.length > 0 ? 'active' : '') : (numberedTooniboy.length > 0 ? 'active' : '')}" id="tab-main${type==='ani'?'-hd':''}">
-        ${numberedTooniboy.length > 0 ? numberedTooniboy.map((s, i) => renderBtn(s, i === 0)).join('') : '<div class="empty-msg">[MAIN] doesn\\'t have this stream</div>'}
+        ${numberedTooniboy.length > 0 ? numberedTooniboy.map((s, i) => renderBtn(s, i === 0)).join('') : '<div class="empty-msg">[MAIN] doesn\'t have this stream</div>'}
         ${reanimeStreams.length > 0 ? `
           <div class="group"><span class="group-label">SUB</span><div class="btn-grid">${reanimeStreams.filter(s=>s.type==='sub').map((s, i) => renderBtn(s, i === 0 && reanimeStreams.length > 0)).join('')}</div></div>
           <div class="group"><span class="group-label">DUB</span><div class="btn-grid">${reanimeStreams.filter(s=>s.type==='dub').map((s, i) => renderBtn(s, false)).join('')}</div></div>
@@ -270,7 +270,7 @@ export function generatePlayerHTML(
       }, 50);
 
       // Toast
-      toast.innerText = `Switched to ${serverName}`;
+      toast.innerText = \`Switched to \${serverName}\`;
       toast.classList.add('show');
       setTimeout(() => { toast.classList.remove('show'); }, 3000);
       
