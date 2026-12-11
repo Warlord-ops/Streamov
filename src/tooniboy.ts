@@ -1,155 +1,81 @@
 import { TooniboySearchResponse, StreamLink } from './types';
-import { getMatchScore, fetchWithTimeout } from './utils';
+import { fetchWithScraper } from './scraper';
 
 const BROWSER_HEADERS = {
-  'User-Agent':
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
   Accept: 'application/json, text/plain, */*',
-  'Accept-Language': 'en-US,en;q=0.9',
   Referer: 'https://tooniboy.xyz/',
 };
 
-function encodeQuery(q: string): string {
-  return encodeURIComponent(q);
+// Fuzzy Match Score
+function getMatchScore(title1: string, title2: string): number {
+  const t1 = title1.toLowerCase().replace(/[^a-z0-9\s]/g, '');
+  const t2 = title2.toLowerCase().replace(/[^a-z0-9\s]/g, '');
+  if (t1 === t2) return 100;
+  const words1 = new Set(t1.split(/\s+/).filter(w => w.length > 0));
+  const words2 = new Set(t2.split(/\s+/).filter(w => w.length > 0));
+  if (words1.size === 0 || words2.size === 0) return 0;
+  let inter = 0;
+  for (const w of words1) { if (words2.has(w)) inter++; }
+  return (inter / Math.max(words1.size, words2.size)) * 100;
 }
 
-async function searchDirect(query: string): Promise<TooniboySearchResponse | null> {
+async function trySearch(query: string): Promise<TooniboySearchResponse | null> {
+  const url = `https://tooniboy.xyz/search/all?q=${encodeURIComponent(query)}`;
   try {
-    const url = `https://tooniboy.xyz/search/all?q=${encodeQuery(query)}`;
-    const res = await fetchWithTimeout(url, { headers: BROWSER_HEADERS }, 6000);
-    if (!res.ok) return null;
-    const text = await res.text();
-    if (text.trim().startsWith('<')) return null;
-    const json = JSON.parse(text) as TooniboySearchResponse;
-    return json.data?.length > 0 ? json : null;
-  } catch { return null; }
-}
-
-async function searchViaScraper(
-  query: string,
-  apiKey: string
-): Promise<TooniboySearchResponse | null> {
-  try {
-    const targetUrl = `https://tooniboy.xyz/search/all?q=${encodeQuery(query)}`;
-    const scraperUrl = `https://api.scrapingant.com/v2/general?url=${encodeURIComponent(
-      targetUrl
-    )}&x-api-key=${apiKey}&browser=false&proxy_type=residential`;
-
-    const res = await fetchWithTimeout(scraperUrl, {}, 12000);
-    if (!res.ok) return null;
-    const text = await res.text();
-    if (text.trim().startsWith('<')) return null;
-    const json = JSON.parse(text) as TooniboySearchResponse;
-    return json.data?.length > 0 ? json : null;
-  } catch { return null; }
-}
-
-async function trySearch(
-  query: string,
-  apiKey?: string
-): Promise<TooniboySearchResponse | null> {
-  // Direct first (fast ~500ms)
-  const direct = await searchDirect(query);
-  if (direct) {
-    console.log(`[SEARCH] "${query}" → direct OK`);
-    return direct;
-  }
-
-  // Scraper fallback (~3-5s)
-  if (apiKey) {
-    const scraped = await searchViaScraper(query, apiKey);
-    if (scraped) {
-      console.log(`[SEARCH] "${query}" → scraper OK`);
-      return scraped;
+    // ১. প্রথমে ডাইরেক্ট ফাস্ট চেষ্টা
+    const res = await fetch(url, { headers: BROWSER_HEADERS });
+    if (res.ok) {
+      const text = await res.text();
+      if (!text.trim().startsWith('<')) {
+        const json = JSON.parse(text);
+        if (json.data?.length > 0) return json;
+      }
     }
-  }
+  } catch (e) {}
 
-  console.log(`[SEARCH] "${query}" → ✗`);
+  try {
+    // ২. ফেইল করলে স্ক্র্যাপার দিয়ে চেষ্টা
+    const text = await fetchWithScraper(url);
+    if (!text.trim().startsWith('<')) {
+      const json = JSON.parse(text);
+      if (json.data?.length > 0) return json;
+    }
+  } catch (e) {}
   return null;
 }
 
-function extractSlug(title: string, result: TooniboySearchResponse): string | null {
-  let bestMatch = result.data[0];
-  let bestScore = 0;
-
-  for (const item of result.data) {
-    const score = getMatchScore(title, item.title);
-    if (score > bestScore) {
-      bestScore = score;
-      bestMatch = item;
-    }
-  }
-
-  if (bestScore < 25) return null;
-
-  const m = bestMatch.url.match(/\/(?:series|movies)\/([^\/]+)/);
-  if (!m) return null;
-  console.log(`[MATCH] "${bestMatch.title}" (${bestScore.toFixed(0)}) → ${m[1]}`);
-  return m[1];
-}
-
-export async function getTooniboySlug(
-  title: string,
-  apiKey?: string
-): Promise<string | null> {
-  console.log(`[SLUG] Searching: "${title}"`);
+export async function getTooniboySlug(title: string): Promise<string | null> {
   const words = title.split(/\s+/).filter(w => w.length > 0);
   if (words.length === 0) return null;
 
   const firstWord = words[0];
-  const fullTitle = title;
-
-  // 🎯 Phase 1: Parallel [first word, full title] (both direct-first)
-  const [firstWordResult, fullTitleResult] = await Promise.all([
-    trySearch(firstWord, apiKey),
-    fullTitle !== firstWord ? trySearch(fullTitle, apiKey) : Promise.resolve(null),
+  // 병렬 (Parallel) সার্চ
+  const [firstRes, fullRes] = await Promise.all([
+    trySearch(firstWord),
+    title !== firstWord ? trySearch(title) : Promise.resolve(null)
   ]);
 
-  // Prefer full title match (more specific), then first word
-  for (const result of [fullTitleResult, firstWordResult]) {
+  for (const result of [fullRes, firstRes]) {
     if (result) {
-      const slug = extractSlug(title, result);
-      if (slug) return slug;
+      let bestMatch = result.data[0];
+      let bestScore = 0;
+      for (const item of result.data) {
+        const score = getMatchScore(title, item.title);
+        if (score > bestScore) { bestScore = score; bestMatch = item; }
+      }
+      if (bestScore >= 25) {
+        const m = bestMatch.url.match(/\/(?:series|movies)\/([^\/]+)/);
+        if (m) return m[1];
+      }
     }
   }
-
-  // 🎯 Phase 2: More variations sequentially (rare fallback)
-  const moreQueries: string[] = [];
-  for (let i = words.length - 1; i >= 2; i--) {
-    const q = words.slice(0, i).join(' ');
-    if (q !== fullTitle && q !== firstWord) moreQueries.push(q);
-  }
-
-  for (const query of [...new Set(moreQueries)]) {
-    const result = await trySearch(query, apiKey);
-    if (result) {
-      const slug = extractSlug(title, result);
-      if (slug) return slug;
-    }
-  }
-
   return null;
 }
 
-export async function scrapeTooniboyLinks(
-  url: string,
-  apiKey: string
-): Promise<StreamLink[]> {
+export async function scrapeTooniboyLinks(url: string): Promise<StreamLink[]> {
   try {
-    const scraperUrl = `https://api.scrapingant.com/v2/general?url=${encodeURIComponent(
-      url
-    )}&x-api-key=${apiKey}&browser=false&proxy_type=residential`;
-
-    console.log(`[SCRAPE] ${url}`);
-    const res = await fetchWithTimeout(scraperUrl, {}, 20000);
-    if (!res.ok) {
-      console.log(`[SCRAPE] HTTP ${res.status}`);
-      return [];
-    }
-
-    const html = await res.text();
-    console.log(`[SCRAPE] HTML: ${html.length}b`);
-
+    const html = await fetchWithScraper(url);
     const regex = /data-src="(https?:\/\/[^"]+)"/g;
     const links: StreamLink[] = [];
     const seen = new Set<string>();
@@ -158,16 +84,20 @@ export async function scrapeTooniboyLinks(
     while ((m = regex.exec(html)) !== null) {
       const link = m[1];
       if (seen.has(link)) continue;
-      if (link.match(/\.(jpg|jpeg|png|webp|gif|svg)(\?|$)/i)) continue;
-      if (link.includes('/image/')) continue;
-      if (link.includes('image.tmdb.org')) continue;
-      if (link.includes('wp-content/uploads')) continue;
+      
+      // 🚫 ফিল্টারিং (ছবি, অ্যাড, ডাউনলোড বাদ দেওয়া)
+      if (link.match(/\.(jpg|jpeg|png|webp|gif|svg|js|css)(\?|$)/i)) continue;
+      if (link.includes('/image/') || link.includes('image.tmdb.org')) continue;
+      if (link.includes('doubleclick') || link.includes('adsystem')) continue;
+      if (link.includes('/d/') || link.includes('/download/')) continue; // ডাউনলোড লিংক বাদ
 
       seen.add(link);
 
       let serverName = 'Server';
       try {
-        const domain = new URL(link).hostname;
+        const domain = new URL(link).hostname.replace('www.', '');
+        
+        // স্মার্ট ডাইনামিক নেমিং
         if (domain.includes('abyss')) serverName = 'Abyss';
         else if (domain.includes('vidmoly')) serverName = 'Vidmoly';
         else if (domain.includes('filesforever')) serverName = 'Filesforever';
@@ -176,16 +106,22 @@ export async function scrapeTooniboyLinks(
         else if (domain.includes('turbonewvid')) serverName = 'Turbo';
         else if (domain.includes('ravok')) serverName = 'Ravok';
         else if (domain.includes('blakite')) serverName = 'Blakite';
-        else serverName = domain.split('.')[0];
+        else if (domain.includes('rubystm') || domain.includes('streamruby')) {
+           // রুবি ফিক্স: শুধু এম্বেড (/e/) নেবে
+           if (!link.includes('/e/')) continue;
+           serverName = 'Ruby';
+        } 
+        else {
+           // অচেনা সার্ভারের ক্ষেত্রে ডোমেইনের প্রথম অংশকে Capitalize করা
+           serverName = domain.split('.')[0];
+           serverName = serverName.charAt(0).toUpperCase() + serverName.slice(1);
+        }
       } catch {}
 
-      links.push({ server: serverName, url: link });
+      links.push({ server: serverName, url: link, source: 'tooniboy' });
     }
-
-    console.log(`[SCRAPE] ${links.length} streams`);
     return links;
-  } catch (e: any) {
-    console.log(`[SCRAPE] ${e.message}`);
+  } catch (e) {
     return [];
   }
 }
