@@ -29,6 +29,7 @@ function getMatchScore(title1: string, title2: string): number {
 async function trySearch(query: string): Promise<TooniboySearchResponse | null> {
   const url = `https://tooniboy.xyz/search/all?q=${encodeURIComponent(query)}`;
   try {
+    // ১. প্রথমে ডাইরেক্ট ফাস্ট চেষ্টা
     const res = await fetch(url, { headers: BROWSER_HEADERS });
     if (res.ok) {
       const text = await res.text();
@@ -40,6 +41,7 @@ async function trySearch(query: string): Promise<TooniboySearchResponse | null> 
   } catch (e) {}
 
   try {
+    // ২. ফেইল করলে স্ক্র্যাপার দিয়ে চেষ্টা
     const text = await fetchWithScraper(url);
     if (!text.trim().startsWith('<')) {
       const json = JSON.parse(text);
@@ -54,6 +56,7 @@ export async function getTooniboySlug(title: string): Promise<string | null> {
   if (words.length === 0) return null;
 
   const firstWord = words[0];
+  // 병렬 (Parallel) সার্চ
   const [firstRes, fullRes] = await Promise.all([
     trySearch(firstWord),
     title !== firstWord ? trySearch(title) : Promise.resolve(null)
@@ -106,6 +109,9 @@ export async function scrapeTooniboyLinks(url: string): Promise<StreamLink[]> {
     const links: StreamLink[] = [];
     const seen = new Set<string>();
 
+    // 🔥 সাবডোমেইন ফিল্টার লিস্ট (নামকরণের জন্য)
+    const ignorePrefixes = ['www', 'embed', 'cdn', 'player', 'stream', 'api', 'go', 'video', 'play'];
+
     // 🎯 ৪. Set Theory + Light Filter লজিক
     for (let link of rawUrls) {
       if (link.startsWith('//')) link = `https:${link}`;
@@ -130,6 +136,7 @@ export async function scrapeTooniboyLinks(url: string): Promise<StreamLink[]> {
       try {
         const domain = new URL(link).hostname.replace('www.', '');
         
+        // চেনা সার্ভারের নাম ম্যাপিং
         if (domain.includes('abyss')) serverName = 'Abyss';
         else if (domain.includes('vidmoly')) serverName = 'Vidmoly';
         else if (domain.includes('filesforever')) serverName = 'Filesforever';
@@ -140,7 +147,20 @@ export async function scrapeTooniboyLinks(url: string): Promise<StreamLink[]> {
         else if (domain.includes('blakite')) serverName = 'Blakite';
         else if (domain.includes('rubystm') || domain.includes('streamruby')) serverName = 'Ruby';
         else if (domain.includes('hdplay')) serverName = 'HDPlay';
-        else serverName = domain.split('.')[0].charAt(0).toUpperCase() + domain.split('.')[0].slice(1);
+        else {
+           // 🌟 নতুন সার্ভারের জন্য স্মার্ট নেমিং
+           let parts = domain.split('.');
+           let mainPart = parts[0];
+           
+           // যদি প্রথম অংশটা 'embed', 'cdn' ইত্যাদি হয়, তবে পরের অংশটা নেবে
+           if (ignorePrefixes.includes(mainPart) && parts.length > 1) {
+             mainPart = parts[1];
+           }
+           
+           // হাইফেন থাকলে স্পেস করা এবং ফার্স্ট লেটার বড় করা
+           serverName = mainPart.replace(/-/g, ' ');
+           serverName = serverName.charAt(0).toUpperCase() + serverName.slice(1);
+        }
       } catch {}
 
       links.push({ server: serverName, url: link, source: 'tooniboy' });
