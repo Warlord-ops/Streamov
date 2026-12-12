@@ -58,9 +58,9 @@ export function generatePlayerHTML(
     #player-wrapper { width: 100%; aspect-ratio: 16/9; max-height: 100vh; max-width: calc(100vh * 16 / 9); position: relative; background: #000; overflow: hidden; }
     iframe { width: 100%; height: 100%; border: none; display: block; }
 
-    /* 🌟 Floating Trigger Button */
+    /* 🌟 Floating Trigger Button (Position set via JS) */
     #float-btn {
-      position: absolute; top: 15px; right: 15px; width: 40px; height: 40px;
+      position: absolute; width: 40px; height: 40px;
       background: var(--glass-bg); backdrop-filter: blur(16px) saturate(150%);
       border: 1px solid var(--glass-border); border-radius: 50%; z-index: 1000;
       display: flex; align-items: center; justify-content: center; cursor: pointer;
@@ -71,18 +71,19 @@ export function generatePlayerHTML(
     /* 🌟 Server Menu Box (Center Modal within player) */
     #server-menu {
       position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      width: 90%; max-width: 380px; max-height: 85%;
+      width: 95%; max-width: 450px; max-height: 90%;
       background: var(--glass-bg); backdrop-filter: blur(24px) saturate(180%);
       border: 1px solid var(--glass-border); border-radius: 16px; padding: 16px;
       display: flex; flex-direction: column; gap: 12px; z-index: 999;
       box-shadow: 0 20px 50px rgba(0,0,0,0.8); overscroll-behavior: contain;
+      overflow: hidden; /* Prevents child bleed */
     }
     .hidden { display: none !important; }
 
     /* Close Button & Header */
     .menu-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--glass-border); flex-shrink: 0; }
-    .menu-title { font-size: 12px; letter-spacing: 1px; color: var(--text-muted); text-transform: uppercase; font-weight: bold; }
-    .close-btn { background: none; border: none; color: #ccc; font-size: 20px; cursor: pointer; padding: 0 4px; }
+    .menu-title { font-size: 13px; letter-spacing: 1px; color: var(--text-muted); text-transform: uppercase; font-weight: 700; }
+    .close-btn { background: none; border: none; color: #ccc; font-size: 22px; cursor: pointer; padding: 0 4px; transition: color 0.2s; }
     .close-btn:hover { color: #fff; }
 
     /* Tabs Container */
@@ -96,12 +97,16 @@ export function generatePlayerHTML(
     .tab-btn.dead { color: #ef4444; background: var(--red-glow); border-color: rgba(239,68,68,0.3); }
 
     /* Server List Area */
-    .server-content { display: none; flex-direction: column; gap: 12px; overflow-y: auto; padding-right: 4px; flex: 1; min-height: 0; }
+    .server-content { 
+      display: none; flex-direction: column; gap: 8px; overflow-y: auto; 
+      flex: 0 1 auto; /* Don't stretch if content is less, but shrink if too big */
+      min-height: 0; padding-right: 6px; 
+    }
     .server-content.active { display: flex; }
     
     /* Custom Scrollbar */
     .server-content::-webkit-scrollbar { width: 4px; }
-    .server-content::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.3); border-radius: 4px; }
+    .server-content::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
 
     /* Server Groups (Sub/Dub) */
     .group { display: flex; flex-direction: column; gap: 8px; }
@@ -186,16 +191,22 @@ export function generatePlayerHTML(
     const btnSize = 40; 
     const savedPos = localStorage.getItem('btn_pos');
     
-    // 🎯 Load Saved Position
+    // 🎯 Load Saved Position or Default to Bottom-Right
     if (savedPos) {
       const { x, y } = JSON.parse(savedPos);
       if (x >= 0 && x <= wrapper.clientWidth - btnSize && y >= 0 && y <= wrapper.clientHeight - btnSize) {
         floatBtn.style.left = x + 'px';
         floatBtn.style.top = y + 'px';
-        floatBtn.style.right = 'auto';
       } else {
-        localStorage.removeItem('btn_pos');
+        setDefaultPosition();
       }
+    } else {
+      setDefaultPosition();
+    }
+
+    function setDefaultPosition() {
+      floatBtn.style.left = (wrapper.clientWidth - btnSize - 15) + 'px';
+      floatBtn.style.top = (wrapper.clientHeight - btnSize - 15) + 'px';
     }
 
     // 🎯 Menu Logic
@@ -214,7 +225,10 @@ export function generatePlayerHTML(
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       document.querySelectorAll('.server-content').forEach(c => c.classList.remove('active'));
-      document.getElementById('tab-' + tabId).classList.add('active');
+      
+      const content = document.getElementById('tab-' + tabId);
+      content.classList.add('active');
+      content.scrollTop = 0; // Reset scroll on tab switch
     }
 
     function switchServer(url, btn, serverName) {
@@ -242,13 +256,11 @@ export function generatePlayerHTML(
       pressTimer = setTimeout(() => {
         isDragging = true;
         floatBtn.style.opacity = '1';
-        // Haptic feedback for mobile
         if (navigator.vibrate) navigator.vibrate(50); 
       }, 1000);
     });
 
     window.addEventListener('pointermove', (e) => {
-      // If not dragging yet, check if user moved too much (canceling long press)
       if (!isDragging) {
         if (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10) {
           clearTimeout(pressTimer);
@@ -256,11 +268,9 @@ export function generatePlayerHTML(
         return;
       }
 
-      // Drag Movement
       let newX = initialX + (e.clientX - startX);
       let newY = initialY + (e.clientY - startY);
 
-      // Boundary Limits (Inside player wrapper)
       if (newX < 0) newX = 0;
       if (newY < 0) newY = 0;
       if (newX > wrapper.clientWidth - btnSize) newX = wrapper.clientWidth - btnSize;
@@ -268,7 +278,6 @@ export function generatePlayerHTML(
 
       floatBtn.style.left = newX + 'px';
       floatBtn.style.top = newY + 'px';
-      floatBtn.style.right = 'auto';
     });
 
     window.addEventListener('pointerup', (e) => {
@@ -279,11 +288,20 @@ export function generatePlayerHTML(
         floatBtn.style.opacity = '0.6';
         localStorage.setItem('btn_pos', JSON.stringify({ x: floatBtn.offsetLeft, y: floatBtn.offsetTop }));
       } else {
-        // Tap response
         if (Math.abs(e.clientX - startX) < 10 && Math.abs(e.clientY - startY) < 10) {
           toggleMenu();
         }
       }
+    });
+
+    // Handle window resize to keep button inside
+    window.addEventListener('resize', () => {
+        if (floatBtn.offsetLeft > wrapper.clientWidth - btnSize) {
+            floatBtn.style.left = (wrapper.clientWidth - btnSize) + 'px';
+        }
+        if (floatBtn.offsetTop > wrapper.clientHeight - btnSize) {
+            floatBtn.style.top = (wrapper.clientHeight - btnSize) + 'px';
+        }
     });
   </script>
 </body>
