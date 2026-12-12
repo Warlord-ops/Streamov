@@ -62,13 +62,18 @@ export function renderServerContents(type: string, defaultTab: string, tooniboy:
       </div>
     `;
   } else {
+    // 🎯 TMDB Route: Adding btn-grid to fix the layout
     return `
       <div class="server-content ${defaultTab === 'main' ? 'active' : ''}" id="tab-main">
-        ${tooniboy.length > 0 ? tooniboy.map((s, i) => renderServerBtn(s, i === 0 && defaultTab === 'main')).join('') : '<div class="empty-msg">[MAIN] doesn\'t have this stream</div>'}
+        ${tooniboy.length > 0 
+          ? `<div class="btn-grid">${tooniboy.map((s, i) => renderServerBtn(s, i === 0 && defaultTab === 'main')).join('')}</div>` 
+          : '<div class="empty-msg">[MAIN] doesn\'t have this stream</div>'}
       </div>
 
       <div class="server-content ${defaultTab === 'embeds' ? 'active' : ''}" id="tab-embeds">
-        ${tmdbEmbeds.map((s, i) => renderServerBtn(s, false)).join('')}
+        <div class="btn-grid">
+          ${tmdbEmbeds.map((s, i) => renderServerBtn(s, false)).join('')}
+        </div>
       </div>
     `;
   }
