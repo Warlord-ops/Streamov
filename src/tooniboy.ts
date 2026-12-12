@@ -1,11 +1,17 @@
 import { TooniboySearchResponse, StreamLink } from './types';
-import { fetchWithScraper } from './scraper';
+import { fetchWithScraper, fetchWithFlowda } from './scraper';
 
 const BROWSER_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
   Accept: 'application/json, text/plain, */*',
   Referer: 'https://tooniboy.xyz/',
 };
+
+// 🎯 URL নরমালাইজার (Flowda এবং Scraper এর লিংক মেলানোর জন্য)
+function normalizeUrl(url: string): string {
+  // '?' এর পরের অংশ বাদ দেওয়া, শেষের '/' বাদ দেওয়া এবং ছোট হাতের অক্ষরে রূপান্তর
+  return url.split('?')[0].replace(/\/$/, '').replace(/&amp;/g, '&').toLowerCase();
+}
 
 // Fuzzy Match Score
 function getMatchScore(title1: string, title2: string): number {
@@ -23,7 +29,6 @@ function getMatchScore(title1: string, title2: string): number {
 async function trySearch(query: string): Promise<TooniboySearchResponse | null> {
   const url = `https://tooniboy.xyz/search/all?q=${encodeURIComponent(query)}`;
   try {
-    // ১. প্রথমে ডাইরেক্ট ফাস্ট চেষ্টা
     const res = await fetch(url, { headers: BROWSER_HEADERS });
     if (res.ok) {
       const text = await res.text();
@@ -35,7 +40,6 @@ async function trySearch(query: string): Promise<TooniboySearchResponse | null> 
   } catch (e) {}
 
   try {
-    // ২. ফেইল করলে স্ক্র্যাপার দিয়ে চেষ্টা
     const text = await fetchWithScraper(url);
     if (!text.trim().startsWith('<')) {
       const json = JSON.parse(text);
@@ -50,7 +54,6 @@ export async function getTooniboySlug(title: string): Promise<string | null> {
   if (words.length === 0) return null;
 
   const firstWord = words[0];
-  // 병렬 (Parallel) সার্চ
   const [firstRes, fullRes] = await Promise.all([
     trySearch(firstWord),
     title !== firstWord ? trySearch(title) : Promise.resolve(null)
@@ -75,29 +78,58 @@ export async function getTooniboySlug(title: string): Promise<string | null> {
 
 export async function scrapeTooniboyLinks(url: string): Promise<StreamLink[]> {
   try {
-    const html = await fetchWithScraper(url);
-    const regex = /data-src="(https?:\/\/[^"]+)"/g;
+    // 🎯 ১. প্যারালালি স্ক্র্যাপার (HTML) এবং Flowda (Non-Embeds) কে হিট করা
+    const [html, flowdaLinks] = await Promise.all([
+      fetchWithScraper(url),
+      fetchWithFlowda(url)
+    ]);
+
+    // 🎯 ২. Flowda থেকে পাওয়া লিংকগুলোকে Normalize করে একটি Set-এ রাখা (ফাস্ট চেকিং এর জন্য)
+    const flowdaSet = new Set(flowdaLinks.map(normalizeUrl));
+
+    // 🎯 ৩. HTML থেকে সব লিংক বের করা (iframe, script, data-src, href সবকিছু)
+    const rawUrls = new Set<string>();
+    
+    // Attribute থেকে লিংক
+    const attrRegex = /(?:src|data-src|data-lazy-src|data-lzy-src|href)=["']([^"']+)["']/g;
+    let m;
+    while ((m = attrRegex.exec(html)) !== null) {
+      if (m[1].startsWith('http') || m[1].startsWith('//')) rawUrls.add(m[1]);
+    }
+    
+    // Raw Text থেকে লিংক
+    const rawRegex = /https?:\/\/[^\s"'<>\\]+/g;
+    while ((m = rawRegex.exec(html)) !== null) {
+      rawUrls.add(m[0].replace(/[,;)]+$/, '')); // শেষের অপ্রয়োজনীয় ক্যারেক্টার বাদ
+    }
+
     const links: StreamLink[] = [];
     const seen = new Set<string>();
-    let m;
 
-    while ((m = regex.exec(html)) !== null) {
-      const link = m[1];
-      if (seen.has(link)) continue;
+    // 🎯 ৪. Set Theory + Light Filter লজিক
+    for (let link of rawUrls) {
+      if (link.startsWith('//')) link = `https:${link}`;
       
-      // 🚫 ফিল্টারিং (ছবি, অ্যাড, ডাউনলোড বাদ দেওয়া)
-      if (link.match(/\.(jpg|jpeg|png|webp|gif|svg|js|css)(\?|$)/i)) continue;
-      if (link.includes('/image/') || link.includes('image.tmdb.org')) continue;
-      if (link.includes('doubleclick') || link.includes('adsystem')) continue;
-      if (link.includes('/d/') || link.includes('/download/')) continue; // ডাউনলোড লিংক বাদ
+      // 🔥 Set Theory: Flowda যে লিংক দিয়েছে (নন-এম্বেড/ডাউনলোড), সেটা বাদ
+      if (flowdaSet.has(normalizeUrl(link))) continue;
+
+      // ডুপ্লিকেট চেক
+      if (seen.has(link)) continue;
+
+      // 🚨 Light Filter (শুধু অত্যন্ত জরুরি জিনিসগুলো)
+      if (link.includes('tooniboy.xyz')) continue; // নিজেদের ডোমেইন
+      if (link.match(/\.(jpg|jpeg|png|webp|gif|svg|js|css|ico)(\?|$)/i)) continue; // ছবি/ফাইল
+      
+      // 🔥 রুবি স্পেসিফিক ফিক্স: /e/ (embed) থাকতে হবে, /d/ (download) বাদ যাবে
+      if ((link.includes('rubystm') || link.includes('streamruby')) && !link.includes('/e/')) continue;
 
       seen.add(link);
 
+      // 🎯 ৫. ডাইনামিক সার্ভার নেম
       let serverName = 'Server';
       try {
         const domain = new URL(link).hostname.replace('www.', '');
         
-        // স্মার্ট ডাইনামিক নেমিং
         if (domain.includes('abyss')) serverName = 'Abyss';
         else if (domain.includes('vidmoly')) serverName = 'Vidmoly';
         else if (domain.includes('filesforever')) serverName = 'Filesforever';
@@ -106,20 +138,14 @@ export async function scrapeTooniboyLinks(url: string): Promise<StreamLink[]> {
         else if (domain.includes('turbonewvid')) serverName = 'Turbo';
         else if (domain.includes('ravok')) serverName = 'Ravok';
         else if (domain.includes('blakite')) serverName = 'Blakite';
-        else if (domain.includes('rubystm') || domain.includes('streamruby')) {
-           // রুবি ফিক্স: শুধু এম্বেড (/e/) নেবে
-           if (!link.includes('/e/')) continue;
-           serverName = 'Ruby';
-        } 
-        else {
-           // অচেনা সার্ভারের ক্ষেত্রে ডোমেইনের প্রথম অংশকে Capitalize করা
-           serverName = domain.split('.')[0];
-           serverName = serverName.charAt(0).toUpperCase() + serverName.slice(1);
-        }
+        else if (domain.includes('rubystm') || domain.includes('streamruby')) serverName = 'Ruby';
+        else if (domain.includes('hdplay')) serverName = 'HDPlay';
+        else serverName = domain.split('.')[0].charAt(0).toUpperCase() + domain.split('.')[0].slice(1);
       } catch {}
 
       links.push({ server: serverName, url: link, source: 'tooniboy' });
     }
+
     return links;
   } catch (e) {
     return [];
