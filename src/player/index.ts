@@ -1,6 +1,6 @@
 import { StreamLink } from '../types';
 import { getPlayerStyles } from './styles';
-import { renderTabs, renderServerContents, renderServerBtn } from './components';
+import { renderTabs, renderServerContents } from './components';
 import { getPlayerScripts } from './scripts';
 
 export function generatePlayerHTML(
@@ -16,6 +16,25 @@ export function generatePlayerHTML(
   const reanimeStreams = streams.filter(s => s.source === 'reanime');
   const tmdbEmbeds = streams.filter(s => s.source === 'embed' && type !== 'ani');
   const aniEmbeds = streams.filter(s => s.source === 'embed' && type === 'ani');
+
+  // 🎯 Determine Default Active Tab based on the first stream playing
+  let defaultTab = '';
+  if (type === 'ani') {
+    if (streams.length > 0) {
+      const first = streams[0];
+      if (first.source === 'reanime') defaultTab = 'main-hd';
+      else if (first.source === 'embed' && first.server.includes('Vidstream')) defaultTab = 'vs-embed';
+      else defaultTab = 'h-embed';
+    } else {
+      defaultTab = 'main-hd'; // Fallback
+    }
+  } else {
+    if (streams.length > 0) {
+      defaultTab = streams[0].source === 'tooniboy' ? 'main' : 'embeds';
+    } else {
+      defaultTab = 'main';
+    }
+  }
 
   // Numbering Duplicate Tooniboy Servers
   const serverCount: Record<string, number> = {};
@@ -42,29 +61,26 @@ export function generatePlayerHTML(
     <div id="glass-spinner"></div>
     <div id="toast-notification">Server Switched</div>
 
-    <!-- Floating Trigger Button -->
     <div id="float-btn">
       <svg viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
     </div>
 
-    <!-- Server Menu Modal -->
     <div id="server-menu">
       
-      <!-- Top Nav -->
       <div class="menu-top-nav">
         <div class="menu-nav-btns">
-          <button class="nav-btn active" data-view="server" onclick="switchMenuView('server')">Server</button>
-          <button class="nav-btn" data-view="settings" onclick="switchMenuView('settings')">Settings</button>
+          <button class="nav-btn has-ripple active" data-view="server" onclick="switchMenuView('server')">Server</button>
+          <button class="nav-btn has-ripple" data-view="settings" onclick="switchMenuView('settings')">Settings</button>
         </div>
-        <button class="close-btn" onclick="closeMenu()">✕</button>
+        <button class="close-btn has-ripple" onclick="closeMenu()">✕</button>
       </div>
 
       <!-- Server View -->
       <div class="menu-view active" id="view-server">
         <div class="tabs-container">
-          ${renderTabs(type, numberedTooniboy, reanimeStreams, tmdbEmbeds, aniEmbeds)}
+          ${renderTabs(type, defaultTab, numberedTooniboy, reanimeStreams, tmdbEmbeds, aniEmbeds)}
         </div>
-        ${renderServerContents(type, numberedTooniboy, reanimeStreams, tmdbEmbeds, aniEmbeds)}
+        ${renderServerContents(type, defaultTab, numberedTooniboy, reanimeStreams, tmdbEmbeds, aniEmbeds)}
       </div>
 
       <!-- Settings View -->
@@ -72,9 +88,10 @@ export function generatePlayerHTML(
         <div class="setting-item">
           <label class="setting-label">
             <span>Button Size</span>
-            <span id="size-val">100%</span>
+            <span id="size-val">50%</span>
           </label>
-          <input type="range" class="setting-slider" id="size-slider" min="20" max="80" value="40" oninput="document.getElementById('size-val').innerText = Math.round((this.value/40)*100)+'%'; updateSize(this.value)">
+          <!-- Range fixed to 10-100 -->
+          <input type="range" class="setting-slider" id="size-slider" min="10" max="100" value="50" oninput="document.getElementById('size-val').innerText = this.value+'%'; updateSize(this.value)">
         </div>
         
         <div class="setting-item">
@@ -82,10 +99,11 @@ export function generatePlayerHTML(
             <span>Button Opacity</span>
             <span id="opacity-val">60%</span>
           </label>
+          <!-- Range fixed to 10-100 -->
           <input type="range" class="setting-slider" id="opacity-slider" min="10" max="100" value="60" oninput="document.getElementById('opacity-val').innerText = this.value+'%'; updateOpacity(this.value)">
         </div>
 
-        <p class="setting-hint">Tap & hold the menu for 0.5s to drag and reposition it.</p>
+        <p class="setting-hint">Tap & hold the floating menu for 0.5s to drag and reposition it.</p>
       </div>
 
     </div>
