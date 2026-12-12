@@ -43,7 +43,7 @@ export function generatePlayerHTML(
   <title>${title || 'Stream'}</title>
   <style>
     :root {
-      --glass-bg: rgba(20, 20, 25, 0.85);
+      --glass-bg: rgba(15, 15, 20, 0.92);
       --glass-border: rgba(255, 255, 255, 0.15);
       --text-main: #f3f4f6;
       --text-muted: #9ca3af;
@@ -54,13 +54,13 @@ export function generatePlayerHTML(
     
     body { background: #000; color: var(--text-main); overflow: hidden; height: 100vh; width: 100vw; display: flex; align-items: center; justify-content: center; }
     
-    /* 🎯 16:9 Ratio Protection (Menu stays inside this) */
+    /* 🎯 16:9 Ratio Protection */
     #player-wrapper { width: 100%; aspect-ratio: 16/9; max-height: 100vh; max-width: calc(100vh * 16 / 9); position: relative; background: #000; overflow: hidden; }
     iframe { width: 100%; height: 100%; border: none; display: block; }
 
     /* 🌟 Floating Trigger Button */
     #float-btn {
-      position: absolute; top: 20px; right: 20px; width: 40px; height: 40px;
+      position: absolute; top: 15px; right: 15px; width: 40px; height: 40px;
       background: var(--glass-bg); backdrop-filter: blur(16px) saturate(150%);
       border: 1px solid var(--glass-border); border-radius: 50%; z-index: 1000;
       display: flex; align-items: center; justify-content: center; cursor: pointer;
@@ -68,57 +68,56 @@ export function generatePlayerHTML(
     }
     #float-btn svg { width: 18px; height: 18px; fill: #fff; }
 
-    /* 🌟 Server Menu Box (Strictly inside 16:9) */
+    /* 🌟 Server Menu Box (Center Modal within player) */
     #server-menu {
-      position: absolute; top: 65px; right: 15px; width: 280px; 
-      max-width: calc(100% - 30px);
-      max-height: calc(100% - 75px); /* Strictly keeps it inside video area */
-      background: var(--glass-bg); backdrop-filter: blur(20px) saturate(180%);
-      border: 1px solid var(--glass-border); border-radius: 16px; padding: 12px;
-      display: flex; flex-direction: column; gap: 10px; z-index: 999;
-      box-shadow: 0 10px 40px rgba(0,0,0,0.6);
-      overscroll-behavior: contain;
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 90%; max-width: 380px; max-height: 85%;
+      background: var(--glass-bg); backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid var(--glass-border); border-radius: 16px; padding: 16px;
+      display: flex; flex-direction: column; gap: 12px; z-index: 999;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.8); overscroll-behavior: contain;
     }
     .hidden { display: none !important; }
 
     /* Close Button & Header */
-    .menu-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 4px; border-bottom: 1px solid var(--glass-border); }
-    .menu-title { font-size: 11px; letter-spacing: 1px; color: var(--text-muted); text-transform: uppercase; }
-    .close-btn { background: none; border: none; color: #ccc; font-size: 18px; cursor: pointer; padding: 0 4px; }
+    .menu-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--glass-border); flex-shrink: 0; }
+    .menu-title { font-size: 12px; letter-spacing: 1px; color: var(--text-muted); text-transform: uppercase; font-weight: bold; }
+    .close-btn { background: none; border: none; color: #ccc; font-size: 20px; cursor: pointer; padding: 0 4px; }
     .close-btn:hover { color: #fff; }
 
     /* Tabs Container */
-    .tabs-container { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; flex-shrink: 0; }
+    .tabs-container { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; flex-shrink: 0; }
     .tabs-container::-webkit-scrollbar { display: none; }
     .tab-btn {
       background: rgba(255, 255, 255, 0.05); border: 1px solid transparent; color: var(--text-muted);
-      padding: 8px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+      padding: 8px 16px; border-radius: 20px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: all 0.2s;
     }
-    .tab-btn.active { background: rgba(255, 255, 255, 0.15); color: #fff; border-color: rgba(255,255,255,0.2); }
+    .tab-btn.active { background: rgba(255, 255, 255, 0.15); color: #fff; border-color: rgba(255,255,255,0.3); }
     .tab-btn.dead { color: #ef4444; background: var(--red-glow); border-color: rgba(239,68,68,0.3); }
 
     /* Server List Area */
-    .server-content { display: none; flex-direction: column; gap: 12px; overflow-y: auto; padding-right: 4px; flex: 1; }
+    .server-content { display: none; flex-direction: column; gap: 12px; overflow-y: auto; padding-right: 4px; flex: 1; min-height: 0; }
     .server-content.active { display: flex; }
     
     /* Custom Scrollbar */
     .server-content::-webkit-scrollbar { width: 4px; }
-    .server-content::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
+    .server-content::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.3); border-radius: 4px; }
 
     /* Server Groups (Sub/Dub) */
-    .group { display: flex; flex-direction: column; gap: 6px; }
-    .group-label { font-size: 10px; color: var(--text-muted); font-weight: 700; letter-spacing: 0.5px; }
+    .group { display: flex; flex-direction: column; gap: 8px; }
+    .group-label { font-size: 11px; color: var(--text-muted); font-weight: 700; letter-spacing: 0.5px; }
     .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     
     /* Server Buttons */
     .srv-btn {
-      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.05); color: #ddd;
-      padding: 10px; border-radius: 10px; font-size: 12px; font-weight: 500; cursor: pointer;
-      text-align: left; display: flex; align-items: center; justify-content: space-between;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.05); color: #ddd;
+      padding: 12px; border-radius: 10px; font-size: 13px; font-weight: 500; cursor: pointer;
+      text-align: left; display: flex; align-items: center; justify-content: space-between; transition: all 0.2s;
     }
+    .srv-btn:hover { background: rgba(255,255,255,0.1); }
     .srv-btn.active { background: var(--active-bg); color: #fff; border-color: rgba(255,255,255,0.3); font-weight: 700; }
 
-    .empty-msg { font-size: 12px; color: #ef4444; text-align: center; padding: 10px; font-style: italic; }
+    .empty-msg { font-size: 13px; color: #ef4444; text-align: center; padding: 20px; font-style: italic; }
 
   </style>
 </head>
@@ -184,13 +183,12 @@ export function generatePlayerHTML(
     const menu = document.getElementById('server-menu');
     const iframe = document.getElementById('video-frame');
     
-    const btnSize = 40; // Updated to match CSS
+    const btnSize = 40; 
     const savedPos = localStorage.getItem('btn_pos');
     
-    // 🎯 Load Saved Position with Boundary Check
+    // 🎯 Load Saved Position
     if (savedPos) {
       const { x, y } = JSON.parse(savedPos);
-      // Ensure saved position is within current wrapper boundaries
       if (x >= 0 && x <= wrapper.clientWidth - btnSize && y >= 0 && y <= wrapper.clientHeight - btnSize) {
         floatBtn.style.left = x + 'px';
         floatBtn.style.top = y + 'px';
@@ -222,11 +220,11 @@ export function generatePlayerHTML(
     function switchServer(url, btn, serverName) {
       document.querySelectorAll('.srv-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      iframe.src = url; // Direct switch
+      iframe.src = url;
       closeMenu();
     }
 
-    // 🎯 Drag Logic (Optimized & Boundary Constrained)
+    // 🎯 Smooth Drag Logic (1s Hold)
     let pressTimer;
     let isDragging = false;
     let startX, startY, initialX, initialY;
@@ -240,28 +238,37 @@ export function generatePlayerHTML(
       initialX = floatBtn.offsetLeft;
       initialY = floatBtn.offsetTop;
       
-      // Minimum Hold: 1 Second
+      // 1 Second Hold to initiate Drag
       pressTimer = setTimeout(() => {
         isDragging = true;
         floatBtn.style.opacity = '1';
+        // Haptic feedback for mobile
+        if (navigator.vibrate) navigator.vibrate(50); 
       }, 1000);
     });
 
     window.addEventListener('pointermove', (e) => {
-      if (isDragging) {
-        let newX = initialX + (e.clientX - startX);
-        let newY = initialY + (e.clientY - startY);
-
-        // Strict Boundaries based on #player-wrapper
-        if (newX < 0) newX = 0;
-        if (newY < 0) newY = 0;
-        if (newX > wrapper.clientWidth - btnSize) newX = wrapper.clientWidth - btnSize;
-        if (newY > wrapper.clientHeight - btnSize) newY = wrapper.clientHeight - btnSize;
-
-        floatBtn.style.left = newX + 'px';
-        floatBtn.style.top = newY + 'px';
-        floatBtn.style.right = 'auto';
+      // If not dragging yet, check if user moved too much (canceling long press)
+      if (!isDragging) {
+        if (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10) {
+          clearTimeout(pressTimer);
+        }
+        return;
       }
+
+      // Drag Movement
+      let newX = initialX + (e.clientX - startX);
+      let newY = initialY + (e.clientY - startY);
+
+      // Boundary Limits (Inside player wrapper)
+      if (newX < 0) newX = 0;
+      if (newY < 0) newY = 0;
+      if (newX > wrapper.clientWidth - btnSize) newX = wrapper.clientWidth - btnSize;
+      if (newY > wrapper.clientHeight - btnSize) newY = wrapper.clientHeight - btnSize;
+
+      floatBtn.style.left = newX + 'px';
+      floatBtn.style.top = newY + 'px';
+      floatBtn.style.right = 'auto';
     });
 
     window.addEventListener('pointerup', (e) => {
@@ -272,7 +279,7 @@ export function generatePlayerHTML(
         floatBtn.style.opacity = '0.6';
         localStorage.setItem('btn_pos', JSON.stringify({ x: floatBtn.offsetLeft, y: floatBtn.offsetTop }));
       } else {
-        // Tap response (only if not moved)
+        // Tap response
         if (Math.abs(e.clientX - startX) < 10 && Math.abs(e.clientY - startY) < 10) {
           toggleMenu();
         }
