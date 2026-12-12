@@ -101,24 +101,29 @@ export async function scrapeTooniboyLinks(url: string): Promise<StreamLink[]> {
     // 🚫 জাঙ্ক, অ্যাড এবং সোশ্যাল মিডিয়া ডোমেইন ব্ল্যাকলিস্ট
     const junkDomains = [
       'facebook.com', 'twitter.com', 'youtube.com', 'googletagmanager.com', 
-      'google-analytics.com', 'w3.org', 'ogp.me', 'one.one.one.one', 'araplhn.org'
+      'google-analytics.com', 'w3.org', 'ogp.me', 'one.one.one.one', 'araplhn.org',
+      'cloudflareinsights.com', 'slothcaama.com', 'bondeddarkenedswerve.com', 'openx.xyz'
     ];
 
     for (let link of rawUrls) {
       if (link.startsWith('//')) link = `https:${link}`;
+      
+      // 🔥 Set Theory: Flowda এর লিংক বাদ দেওয়া
       if (flowdaSet.has(normalizeUrl(link))) continue;
       if (seen.has(link)) continue;
 
-      // 🚨 ১. বেসিক লাইট ফিল্টার
-      if (link === 'https://' || link.length < 15) continue; // খালি বা অসম্পূর্ণ লিংক
+      // 🚨 ১. বেসিক ফিল্টার
+      if (link === 'https://' || link.length < 15) continue;
       if (link.includes('tooniboy.xyz')) continue; 
-      if (link.match(/\.(jpg|jpeg|png|webp|gif|svg|js|css|ico|xml)(\?|$)/i)) continue;
       
-      // 🚨 ২. জাঙ্ক এবং অ্যাড ডোমেইন ফিল্টার (Fallback)
+      // 🚨 ২. স্ট্যাটিক ফাইল এবং জাঙ্ক ডোমেইন ফিল্টার
+      if (link.match(/\.(jpg|jpeg|png|webp|gif|svg|js|css|ico|xml|json)(\/|\?|$)/i)) continue;
       if (junkDomains.some(d => link.includes(d))) continue;
+      
+      // 🚨 ৩. ডাউনলোড পাথ ফিল্টার
       if (link.includes('/file/') || link.includes('/dl/') || link.includes('/download/') || link.includes('download.')) continue;
       
-      // 🚨 ৩. রুবি স্পেসিফিক ফিক্স: শুধু /e/ থাকতে হবে
+      // 🚨 ৪. রুবি স্পেসিফিক ফিক্স: শুধু /e/ থাকতে হবে
       if ((link.includes('rubystm') || link.includes('streamruby')) && !link.includes('/e/')) continue;
 
       seen.add(link);
