@@ -50,5 +50,25 @@ export const CONFIG = {
     PRIMARY_TOKEN: "gQAAAAAAA00tAAIgcDIxYTFhMTA3NTEzOTE0OGEyOTY1NjliMzIzNGM5MGRiOA",
     BACKUP_URL: "https://glad-boxer-188934.upstash.io",
     BACKUP_TOKEN: "gQAAAAAAAuIGAAIgcDE1ZTJiZTA5ODg1NGQ0NzgwYTAxZDY4ZjkyYTRjNjE3NQ"
-  }
+  },
+
+  // 🚀 Flowda API Keys (16টি) - Non-embed link extractor
+  FLOWDA_KEYS: [
+    "flw_live_UlVkgj7BzxBoktXnk0iBEC_ewteB8JkoVggcuF1sjaZDb3E0AN4r7RCyozoYxsZH1r",
+    "flw_live_hwAi4xBygfYQfjTN9wIYhB_pYhp5vVpeiVvCmGM0UMJbwGEenm047UFARQVjZKGhiY",
+    "flw_live_nO9Iz9fjzlgBOTNOHtKrht_wK6RqgKrPP1w2BLhz2gMMtGFBR0CChbfMsvbq7HO8Cb",
+    "flw_live_CRgXoqLp09Ul73D09zuy8b_QyrHLslhm2JWw2ZCITy5lDlZne4CdzJ1mYuVUvZmPye",
+    "flw_live_6CeqXkatL22r1T5GUP4gXv_37xmG3MHLQbVcbENWXhfH5NVaWzDrQ7QuMpeCe2UkYa",
+    "flw_live_Eau8VCiRHnq20SVGKICznV_BTR5BeoIrPIAZ9l97maGZMWK8ABNhBuEkJODcVB4HSe",
+    "flw_live_Bj2ihXhvo0gtqisAZY4El5_r8Of8h9Eg5MAKnggwaiqNdpSZJEHGEgRJe63qrIKJ1k",
+    "flw_live_uuHAJs7FSs8HnPWDfbJ0iO_Ug5W8gknxmNNhQyvPgmzb2CcHA0clifzbqMg9zXsygU",
+    "flw_live_n3Qi8NYbwk8vXz5ioTrQUM_9ZBc2Zfrpdtqq0VbBvX7CKCXifXu1zFSjFkGDQTlKmb",
+    "flw_live_Gu8HXUCJzmm9t9rdJ8k6tQ_w912UP4NrcCk2sMMhtTi9z9WDly3GU8xsZxR5vusqNA",
+    "flw_live_n0E5HoYr5E8ZV8BWV17Sk9_0LExTidH2LSjsM2NYmTF97ZfE55jzKDH3eEVWJYibIH",
+    "flw_live_sGRmckYCtvFR47r92bS673_UQOrpsCr1nsSL6DLb590mRJKbiB69wKsYQAhd3rBIEZ",
+    "flw_live_pmrktC9jqbsd1GEuqiO0eK_YdZmItOufsHW9dsSD0y7OGhVkDcSGde9UZVTGUOOAzP",
+    "flw_live_L6FSgYpuz0CsfBXl2o7mrz_rauDPdTwhwHlOsU0wq4g8cWcg0PfIReGlHbHyAnA2ZK",
+    "flw_live_8U2gXt8L4AMdJlQFH5BVdr_npM3hj17evKDeXkmaizfCFVLyfXMtBeKUxVhB7rI7JW",
+    "flw_live_kXdUHvwibtgdEhrjCWtSsA_1boka6K2plBiLOwixS9J8Ki62caeZUc0AEefcRb63Pi"
+  ]
 };
