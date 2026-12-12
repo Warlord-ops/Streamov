@@ -49,7 +49,7 @@ export async function fetchWithScraper(targetUrl: string): Promise<string> {
   throw new Error('All scrapers failed');
 }
 
-// 🚀 Flowda API ফিক্স: এখন JSON এবং Plain Text দুটোই হ্যান্ডেল করবে
+// 🚀 Flowda API Parser (Fetching raw links from data.outputs.links)
 export async function fetchWithFlowda(targetUrl: string): Promise<string[]> {
   const keys = [...CONFIG.FLOWDA_KEYS].sort(() => Math.random() - 0.5);
 
@@ -63,21 +63,32 @@ export async function fetchWithFlowda(targetUrl: string): Promise<string[]> {
         },
         body: JSON.stringify({
           url: targetUrl,
-          formats: ["links"]
+          formats: ["links"] // শুধু লিংক ফরম্যাট, প্রম্পট বা স্কিমা ছাড়া
         })
       });
 
       if (res.ok) {
-        const text = await res.text(); // 🔥 JSON এর বদলে Text হিসেবে নিচ্ছি
+        const text = await res.text();
         
         try {
-          // ১. যদি JSON হয়
           const data = JSON.parse(text);
-          if (Array.isArray(data)) return data;
-          if (data && Array.isArray(data.links)) return data.links;
-          if (data && Array.isArray(data.data)) return data.data;
+          
+          // 🎯 Flowda-র সঠিক রেসপন্স স্ট্রাকচার: data.outputs.links
+          if (data?.data?.outputs?.links && Array.isArray(data.data.outputs.links)) {
+            return data.data.outputs.links;
+          }
+          // অন্যান্য ফরম্যাটের জন্য ফলব্যাক
+          if (data?.outputs?.links && Array.isArray(data.outputs.links)) {
+            return data.outputs.links;
+          }
+          if (data?.data && Array.isArray(data.data)) {
+            return data.data;
+          }
+          if (Array.isArray(data)) {
+            return data;
+          }
         } catch (e) {
-          // ২. যদি প্লেইন টেক্সট লিংক হয় (নিউলাইন দিয়ে আলাদা করা)
+          // প্লেইন টেক্সট হলে
           return text.split('\n').map(l => l.trim()).filter(l => l.startsWith('http'));
         }
       }
