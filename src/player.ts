@@ -9,13 +9,11 @@ export function generatePlayerHTML(
   episode: string
 ): string {
   
-  // ১. সার্ভারগুলোকে ক্যাটাগরি অনুযায়ী গ্রুপ করা
   const tooniboyStreams = streams.filter(s => s.source === 'tooniboy');
   const reanimeStreams = streams.filter(s => s.source === 'reanime');
   const tmdbEmbeds = streams.filter(s => s.source === 'embed' && type !== 'ani');
   const aniEmbeds = streams.filter(s => s.source === 'embed' && type === 'ani');
 
-  // Tooniboy সার্ভার নেম্বারিং (Filesforever 1, Filesforever 2)
   const serverCount: Record<string, number> = {};
   tooniboyStreams.forEach(s => { serverCount[s.server] = (serverCount[s.server] || 0) + 1; });
   const serverCurrentIndex: Record<string, number> = {};
@@ -25,7 +23,6 @@ export function generatePlayerHTML(
     return { ...s, displayName: `${s.server}${num}` };
   });
 
-  // UI জেনারেট করার হেল্পার ফাংশন
   const renderBtn = (s: StreamLink, isFirst: boolean) => {
     let name = s.server;
     if (s.source === 'tooniboy') name = (s as any).displayName;
@@ -54,53 +51,50 @@ export function generatePlayerHTML(
     
     body { background: #000; color: var(--text-main); overflow: hidden; height: 100vh; width: 100vw; display: flex; align-items: center; justify-content: center; }
     
-    /* 🎯 16:9 Ratio Protection */
     #player-wrapper { width: 100%; aspect-ratio: 16/9; max-height: 100vh; max-width: calc(100vh * 16 / 9); position: relative; background: #000; overflow: hidden; }
     iframe { width: 100%; height: 100%; border: none; display: block; }
 
-    /* 🌟 Floating Trigger Button (Position set via JS) */
+    /* 🌟 Floating Trigger Button */
     #float-btn {
       position: absolute; width: 40px; height: 40px;
       background: var(--glass-bg); backdrop-filter: blur(16px) saturate(150%);
       border: 1px solid var(--glass-border); border-radius: 50%; z-index: 1000;
       display: flex; align-items: center; justify-content: center; cursor: pointer;
-      opacity: 0.6; touch-action: none;
+      opacity: 0.6; touch-action: none; transition: opacity 0.2s;
     }
     #float-btn svg { width: 18px; height: 18px; fill: #fff; }
 
-    /* 🌟 Server Menu Box (Center Modal within player) */
+    /* 🌟 Server Menu Box */
     #server-menu {
       position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      width: 95%; max-width: 450px; max-height: 90%;
+      width: 90%; max-width: 380px; height: 90%; max-height: 90%;
       background: var(--glass-bg); backdrop-filter: blur(24px) saturate(180%);
-      border: 1px solid var(--glass-border); border-radius: 16px; padding: 16px;
-      display: flex; flex-direction: column; gap: 12px; z-index: 999;
+      border: 1px solid var(--glass-border); border-radius: 12px; padding: 10px 12px;
+      display: flex; flex-direction: column; gap: 6px; z-index: 999;
       box-shadow: 0 20px 50px rgba(0,0,0,0.8); overscroll-behavior: contain;
-      overflow: hidden; /* Prevents child bleed */
     }
     .hidden { display: none !important; }
 
-    /* Close Button & Header */
-    .menu-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--glass-border); flex-shrink: 0; }
-    .menu-title { font-size: 13px; letter-spacing: 1px; color: var(--text-muted); text-transform: uppercase; font-weight: 700; }
-    .close-btn { background: none; border: none; color: #ccc; font-size: 22px; cursor: pointer; padding: 0 4px; transition: color 0.2s; }
+    /* Compact Header */
+    .menu-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 4px; border-bottom: 1px solid var(--glass-border); flex-shrink: 0; }
+    .menu-title { font-size: 11px; letter-spacing: 1px; color: var(--text-muted); text-transform: uppercase; font-weight: 700; }
+    .close-btn { background: none; border: none; color: #ccc; font-size: 18px; cursor: pointer; padding: 0 4px; transition: color 0.2s; line-height: 1; }
     .close-btn:hover { color: #fff; }
 
-    /* Tabs Container */
-    .tabs-container { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; flex-shrink: 0; }
+    /* Compact Tabs */
+    .tabs-container { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; flex-shrink: 0; }
     .tabs-container::-webkit-scrollbar { display: none; }
     .tab-btn {
       background: rgba(255, 255, 255, 0.05); border: 1px solid transparent; color: var(--text-muted);
-      padding: 8px 16px; border-radius: 20px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: all 0.2s;
+      padding: 5px 12px; border-radius: 14px; font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: all 0.2s;
     }
     .tab-btn.active { background: rgba(255, 255, 255, 0.15); color: #fff; border-color: rgba(255,255,255,0.3); }
     .tab-btn.dead { color: #ef4444; background: var(--red-glow); border-color: rgba(239,68,68,0.3); }
 
     /* Server List Area */
     .server-content { 
-      display: none; flex-direction: column; gap: 8px; overflow-y: auto; 
-      flex: 0 1 auto; /* Don't stretch if content is less, but shrink if too big */
-      min-height: 0; padding-right: 6px; 
+      display: none; flex-direction: column; gap: 6px; overflow-y: auto; 
+      flex: 1; min-height: 0; padding-right: 2px; padding-top: 2px;
     }
     .server-content.active { display: flex; }
     
@@ -108,21 +102,20 @@ export function generatePlayerHTML(
     .server-content::-webkit-scrollbar { width: 4px; }
     .server-content::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
 
-    /* Server Groups (Sub/Dub) */
-    .group { display: flex; flex-direction: column; gap: 8px; }
-    .group-label { font-size: 11px; color: var(--text-muted); font-weight: 700; letter-spacing: 0.5px; }
-    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .group { display: flex; flex-direction: column; gap: 4px; }
+    .group-label { font-size: 10px; color: var(--text-muted); font-weight: 700; letter-spacing: 0.5px; margin-top: 2px; }
+    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     
-    /* Server Buttons */
+    /* Compact Server Buttons */
     .srv-btn {
       background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.05); color: #ddd;
-      padding: 12px; border-radius: 10px; font-size: 13px; font-weight: 500; cursor: pointer;
-      text-align: left; display: flex; align-items: center; justify-content: space-between; transition: all 0.2s;
+      padding: 8px 10px; border-radius: 8px; font-size: 12px; font-weight: 500; cursor: pointer;
+      text-align: center; display: flex; align-items: center; justify-content: center; transition: all 0.2s;
     }
     .srv-btn:hover { background: rgba(255,255,255,0.1); }
     .srv-btn.active { background: var(--active-bg); color: #fff; border-color: rgba(255,255,255,0.3); font-weight: 700; }
 
-    .empty-msg { font-size: 13px; color: #ef4444; text-align: center; padding: 20px; font-style: italic; }
+    .empty-msg { font-size: 12px; color: #ef4444; text-align: center; padding: 15px; font-style: italic; }
 
   </style>
 </head>
@@ -189,9 +182,9 @@ export function generatePlayerHTML(
     const iframe = document.getElementById('video-frame');
     
     const btnSize = 40; 
-    const savedPos = localStorage.getItem('btn_pos');
     
-    // 🎯 Load Saved Position or Default to Bottom-Right
+    // Set Default Position Bottom-Right if not saved
+    const savedPos = localStorage.getItem('btn_pos');
     if (savedPos) {
       const { x, y } = JSON.parse(savedPos);
       if (x >= 0 && x <= wrapper.clientWidth - btnSize && y >= 0 && y <= wrapper.clientHeight - btnSize) {
@@ -205,20 +198,22 @@ export function generatePlayerHTML(
     }
 
     function setDefaultPosition() {
-      floatBtn.style.left = (wrapper.clientWidth - btnSize - 15) + 'px';
-      floatBtn.style.top = (wrapper.clientHeight - btnSize - 15) + 'px';
+      floatBtn.style.left = (wrapper.clientWidth - btnSize - 10) + 'px';
+      floatBtn.style.top = (wrapper.clientHeight - btnSize - 10) + 'px';
     }
 
-    // 🎯 Menu Logic
     function toggleMenu() {
       if (menu.classList.contains('hidden')) {
         menu.classList.remove('hidden');
+        floatBtn.classList.add('hidden'); // Hide button when menu opens
       } else {
-        menu.classList.add('hidden');
+        closeMenu();
       }
     }
+    
     function closeMenu() {
       menu.classList.add('hidden');
+      floatBtn.classList.remove('hidden'); // Show button when menu closes
     }
 
     function switchTab(tabId, btn) {
@@ -228,7 +223,7 @@ export function generatePlayerHTML(
       
       const content = document.getElementById('tab-' + tabId);
       content.classList.add('active');
-      content.scrollTop = 0; // Reset scroll on tab switch
+      content.scrollTop = 0;
     }
 
     function switchServer(url, btn, serverName) {
@@ -238,7 +233,7 @@ export function generatePlayerHTML(
       closeMenu();
     }
 
-    // 🎯 Smooth Drag Logic (1s Hold)
+    // Drag Logic (1s Hold)
     let pressTimer;
     let isDragging = false;
     let startX, startY, initialX, initialY;
@@ -252,7 +247,6 @@ export function generatePlayerHTML(
       initialX = floatBtn.offsetLeft;
       initialY = floatBtn.offsetTop;
       
-      // 1 Second Hold to initiate Drag
       pressTimer = setTimeout(() => {
         isDragging = true;
         floatBtn.style.opacity = '1';
@@ -292,16 +286,6 @@ export function generatePlayerHTML(
           toggleMenu();
         }
       }
-    });
-
-    // Handle window resize to keep button inside
-    window.addEventListener('resize', () => {
-        if (floatBtn.offsetLeft > wrapper.clientWidth - btnSize) {
-            floatBtn.style.left = (wrapper.clientWidth - btnSize) + 'px';
-        }
-        if (floatBtn.offsetTop > wrapper.clientHeight - btnSize) {
-            floatBtn.style.top = (wrapper.clientHeight - btnSize) + 'px';
-        }
     });
   </script>
 </body>
