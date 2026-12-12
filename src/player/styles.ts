@@ -10,17 +10,28 @@ export const getPlayerStyles = () => `
     --btn-opacity: 0.6;
   }
 
-  * { margin: 0; padding: 0; box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+  * { 
+    margin: 0; padding: 0; box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; 
+    -webkit-tap-highlight-color: transparent; 
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; 
+  }
   
   body { background: #000; color: var(--text-main); overflow: hidden; height: 100vh; width: 100vw; display: flex; align-items: center; justify-content: center; }
   
-  /* 🎯 Wrapper ensures everything stays inside 16:9 */
   #player-wrapper { 
     width: 100%; aspect-ratio: 16/9; max-height: 100vh; max-width: calc(100vh * 16 / 9); 
     position: relative; background: #000; overflow: hidden; 
   }
   
   iframe { width: 100%; height: 100%; border: none; display: block; }
+
+  /* Ripple Effect Styles */
+  .has-ripple { position: relative; overflow: hidden; }
+  .ripple {
+    position: absolute; border-radius: 50%; background: rgba(255, 255, 255, 0.25);
+    transform: scale(0); animation: ripple-anim 0.6s linear; pointer-events: none;
+  }
+  @keyframes ripple-anim { to { transform: scale(4); opacity: 0; } }
 
   /* 🌟 Floating Trigger Button */
   #float-btn {
@@ -32,7 +43,7 @@ export const getPlayerStyles = () => `
   }
   #float-btn svg { width: 50%; height: 50%; fill: #fff; pointer-events: none; }
 
-  /* 🌟 Server Menu Box (Center Modal) */
+  /* 🌟 Server Menu Box */
   #server-menu {
     position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.95);
     width: 90%; max-width: 400px; height: 85%; max-height: 85%;
@@ -44,28 +55,30 @@ export const getPlayerStyles = () => `
   }
   #server-menu.open { opacity: 1; transform: translate(-50%, -50%) scale(1); pointer-events: auto; }
 
-  /* Top Menu Nav (Server | Settings | Cross) */
+  /* Top Menu Nav */
   .menu-top-nav { display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--glass-border); flex-shrink: 0; }
   .menu-nav-btns { display: flex; gap: 8px; }
   .nav-btn { 
     background: none; border: none; color: var(--text-muted); font-size: 13px; font-weight: 600; 
-    cursor: pointer; padding: 4px 8px; border-radius: 6px; transition: all 0.2s; 
+    cursor: pointer; padding: 6px 12px; border-radius: 8px; transition: all 0.2s; outline: none;
   }
-  .nav-btn.active { color: #fff; background: rgba(255, 255, 255, 0.1); }
-  .close-btn { background: none; border: none; color: #ccc; font-size: 18px; cursor: pointer; padding: 0 4px; font-weight: bold; }
-  .close-btn:hover { color: #fff; }
+  .nav-btn.active { color: #fff; background: rgba(255, 255, 255, 0.12); }
+  .close-btn { background: none; border: none; color: #ccc; font-size: 18px; cursor: pointer; padding: 4px; font-weight: bold; border-radius: 50%; outline: none; }
 
-  /* View Containers inside Menu */
-  .menu-view { display: none; flex-direction: column; flex: 1; min-height: 0; gap: 8px; animation: fadeIn 0.3s ease; }
-  .menu-view.active { display: flex; }
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+  /* View Containers */
+  .menu-view { 
+    display: none; flex-direction: column; flex: 1; min-height: 0; gap: 8px; 
+    opacity: 0; transform: translateY(5px); transition: opacity 0.2s, transform 0.2s;
+  }
+  .menu-view.active { display: flex; opacity: 1; transform: translateY(0); }
 
   /* Tabs Container */
   .tabs-container { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; flex-shrink: 0; }
   .tabs-container::-webkit-scrollbar { display: none; }
   .tab-btn {
     background: rgba(255, 255, 255, 0.05); border: 1px solid transparent; color: var(--text-muted);
-    padding: 6px 14px; border-radius: 14px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: all 0.2s;
+    padding: 6px 14px; border-radius: 14px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; 
+    transition: all 0.2s; outline: none;
   }
   .tab-btn.active { background: rgba(255, 255, 255, 0.15); color: #fff; border-color: rgba(255,255,255,0.3); }
   .tab-btn.dead { color: #ef4444; background: var(--red-glow); border-color: rgba(239,68,68,0.3); }
@@ -74,7 +87,6 @@ export const getPlayerStyles = () => `
   .server-content { display: none; flex-direction: column; gap: 8px; overflow-y: auto; flex: 1; min-height: 0; padding-right: 4px; overscroll-behavior: contain; }
   .server-content.active { display: flex; }
   
-  /* Custom Scrollbar */
   .server-content::-webkit-scrollbar { width: 4px; }
   .server-content::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
 
@@ -86,25 +98,23 @@ export const getPlayerStyles = () => `
   .srv-btn {
     background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.05); color: #ddd;
     padding: 10px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer;
-    text-align: left; display: flex; align-items: center; justify-content: space-between; transition: all 0.2s;
+    text-align: left; display: flex; align-items: center; justify-content: space-between; transition: all 0.2s; outline: none;
   }
-  .srv-btn:hover { background: rgba(255,255,255,0.1); }
   .srv-btn.active { background: var(--active-bg); color: #fff; border-color: rgba(255,255,255,0.3); font-weight: 700; }
 
-  /* Green Dot for Active Server */
   .green-dot { width: 8px; height: 8px; background: #10b981; border-radius: 50%; box-shadow: 0 0 8px #10b981; display: none; }
   .srv-btn.active .green-dot { display: block; }
 
   .empty-msg { font-size: 13px; color: #ef4444; text-align: center; padding: 20px; font-style: italic; }
 
   /* Settings View */
-  .settings-view { padding: 10px; gap: 20px; }
-  .setting-item { display: flex; flex-direction: column; gap: 8px; }
-  .setting-label { font-size: 12px; color: var(--text-main); display: flex; justify-content: space-between; }
-  .setting-slider { width: 100%; accent-color: #3b82f6; cursor: pointer; }
-  .setting-hint { font-size: 11px; color: var(--text-muted); text-align: center; margin-top: 10px; font-style: italic; }
+  .settings-view { padding: 10px 5px; gap: 24px; overflow-y: auto; }
+  .setting-item { display: flex; flex-direction: column; gap: 10px; }
+  .setting-label { font-size: 13px; color: var(--text-main); display: flex; justify-content: space-between; font-weight: 600; }
+  .setting-slider { width: 100%; accent-color: #3b82f6; cursor: pointer; height: 6px; border-radius: 3px; }
+  .setting-hint { font-size: 11px; color: var(--text-muted); text-align: center; margin-top: 15px; font-style: italic; padding-bottom: 10px; }
 
-  /* Glass Spinner (Inside Wrapper) */
+  /* Glass Spinner */
   #glass-spinner {
     position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 2000;
     width: 50px; height: 50px; border: 3px solid rgba(255,255,255,0.1); border-top-color: #fff;
@@ -113,13 +123,13 @@ export const getPlayerStyles = () => `
   }
   @keyframes spin { 100% { transform: translate(-50%, -50%) rotate(360deg); } }
 
-  /* Toast Notification (Inside Wrapper) */
+  /* Toast Notification (Smooth Animation) */
   #toast-notification {
-    position: absolute; top: 20px; left: 50%; transform: translateX(-50%) translateY(-20px); z-index: 2001;
+    position: absolute; top: 20px; left: 50%; transform: translateX(-50%) translateY(-20px) scale(0.9); z-index: 2001;
     background: var(--glass-bg); backdrop-filter: blur(10px); border: 1px solid var(--glass-border);
     padding: 8px 16px; border-radius: 20px; font-size: 12px; font-weight: 600; color: #fff;
-    opacity: 0; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); pointer-events: none;
+    opacity: 0; transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1); pointer-events: none;
     box-shadow: 0 4px 15px rgba(0,0,0,0.5); white-space: nowrap;
   }
-  #toast-notification.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast-notification.show { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
 `;
