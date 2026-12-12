@@ -2,7 +2,7 @@ import { redisGet, redisSet } from './redis';
 import { StreamLink } from './types';
 
 // 🚨 ক্যাশ ভার্সন: কোড আপডেট করলে ভার্সন বাড়াবেন (যেমন v3, v4) যাতে পুরনো ডেটা ইগনোর হয়
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const CACHE_TTL = 604800; // ৭ দিন
 
 interface TmdbCacheData {
