@@ -30,7 +30,6 @@ export function generatePlayerHTML(
     let name = s.server;
     if (s.source === 'tooniboy') name = (s as any).displayName;
     if (s.source === 'reanime') name = s.server.replace('HD-', 'HD ');
-    if (s.server === 'Anixo') name = s.server.replace('Anixo ', ''); // VS-1 Sub
     
     const safeUrl = s.url.replace(/'/g, "\\'");
     return `<button class="srv-btn ${isFirst ? 'active' : ''}" onclick="switchServer('${safeUrl}', this, '${name}')">${name}</button>`;
@@ -44,7 +43,7 @@ export function generatePlayerHTML(
   <title>${title || 'Stream'}</title>
   <style>
     :root {
-      --glass-bg: rgba(20, 20, 25, 0.75);
+      --glass-bg: rgba(20, 20, 25, 0.85);
       --glass-border: rgba(255, 255, 255, 0.15);
       --text-main: #f3f4f6;
       --text-muted: #9ca3af;
@@ -55,23 +54,25 @@ export function generatePlayerHTML(
     
     body { background: #000; color: var(--text-main); overflow: hidden; height: 100vh; width: 100vw; display: flex; align-items: center; justify-content: center; }
     
-    /* 16:9 Ratio Protection */
-    #player-wrapper { width: 100%; aspect-ratio: 16/9; max-height: 100vh; max-width: calc(100vh * 16 / 9); position: relative; background: #000; }
+    /* 🎯 16:9 Ratio Protection (Menu stays inside this) */
+    #player-wrapper { width: 100%; aspect-ratio: 16/9; max-height: 100vh; max-width: calc(100vh * 16 / 9); position: relative; background: #000; overflow: hidden; }
     iframe { width: 100%; height: 100%; border: none; display: block; }
 
     /* 🌟 Floating Trigger Button */
     #float-btn {
-      position: absolute; top: 20px; right: 20px; width: 44px; height: 44px;
+      position: absolute; top: 20px; right: 20px; width: 40px; height: 40px;
       background: var(--glass-bg); backdrop-filter: blur(16px) saturate(150%);
       border: 1px solid var(--glass-border); border-radius: 50%; z-index: 1000;
       display: flex; align-items: center; justify-content: center; cursor: pointer;
-      opacity: 0.6; touch-action: none; /* Prevents touch scroll on the button itself */
+      opacity: 0.6; touch-action: none;
     }
-    #float-btn svg { width: 20px; height: 20px; fill: #fff; }
+    #float-btn svg { width: 18px; height: 18px; fill: #fff; }
 
-    /* 🌟 Server Menu Box */
+    /* 🌟 Server Menu Box (Strictly inside 16:9) */
     #server-menu {
-      position: absolute; top: 70px; right: 20px; width: 280px; max-height: calc(100vh - 100px);
+      position: absolute; top: 65px; right: 15px; width: 280px; 
+      max-width: calc(100% - 30px);
+      max-height: calc(100% - 75px); /* Strictly keeps it inside video area */
       background: var(--glass-bg); backdrop-filter: blur(20px) saturate(180%);
       border: 1px solid var(--glass-border); border-radius: 16px; padding: 12px;
       display: flex; flex-direction: column; gap: 10px; z-index: 999;
@@ -87,7 +88,7 @@ export function generatePlayerHTML(
     .close-btn:hover { color: #fff; }
 
     /* Tabs Container */
-    .tabs-container { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+    .tabs-container { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; flex-shrink: 0; }
     .tabs-container::-webkit-scrollbar { display: none; }
     .tab-btn {
       background: rgba(255, 255, 255, 0.05); border: 1px solid transparent; color: var(--text-muted);
@@ -97,7 +98,7 @@ export function generatePlayerHTML(
     .tab-btn.dead { color: #ef4444; background: var(--red-glow); border-color: rgba(239,68,68,0.3); }
 
     /* Server List Area */
-    .server-content { display: none; flex-direction: column; gap: 12px; overflow-y: auto; padding-right: 4px; max-height: 300px; }
+    .server-content { display: none; flex-direction: column; gap: 12px; overflow-y: auto; padding-right: 4px; flex: 1; }
     .server-content.active { display: flex; }
     
     /* Custom Scrollbar */
@@ -138,8 +139,8 @@ export function generatePlayerHTML(
       <div class="tabs-container">
         ${type === 'ani' ? `
           <button class="tab-btn ${reanimeStreams.length > 0 ? 'active' : 'dead'}" onclick="switchTab('main-hd', this)">MAIN HD</button>
-          <button class="tab-btn ${aniEmbeds.filter(e=>e.server.includes('Anixo')).length > 0 ? 'active' : ''}" onclick="switchTab('vs-embed', this)">VS EMBED</button>
-          <button class="tab-btn ${aniEmbeds.filter(e=>e.server.includes('Vidwave')).length > 0 ? 'active' : ''}" onclick="switchTab('h-embed', this)">H EMBED</button>
+          <button class="tab-btn ${aniEmbeds.filter(e=>e.server.includes('Vidstream')).length > 0 ? 'active' : ''}" onclick="switchTab('vs-embed', this)">VS EMBED</button>
+          <button class="tab-btn ${aniEmbeds.filter(e=>e.server === 'H-PLAY').length > 0 ? 'active' : ''}" onclick="switchTab('h-embed', this)">H EMBED</button>
         ` : `
           <button class="tab-btn ${numberedTooniboy.length > 0 ? 'active' : 'dead'}" onclick="switchTab('main', this)">MAIN</button>
           <button class="tab-btn ${tmdbEmbeds.length > 0 ? 'active' : ''}" onclick="switchTab('embeds', this)">EMBEDS</button>
@@ -147,11 +148,14 @@ export function generatePlayerHTML(
       </div>
 
       <div class="server-content ${type === 'ani' ? (reanimeStreams.length > 0 ? 'active' : '') : (numberedTooniboy.length > 0 ? 'active' : '')}" id="tab-main${type==='ani'?'-hd':''}">
-        ${numberedTooniboy.length > 0 ? numberedTooniboy.map((s, i) => renderBtn(s, i === 0)).join('') : '<div class="empty-msg">[MAIN] doesn\'t have this stream</div>'}
-        ${reanimeStreams.length > 0 ? `
+        ${type !== 'ani' && numberedTooniboy.length > 0 ? numberedTooniboy.map((s, i) => renderBtn(s, i === 0)).join('') : ''}
+        ${type !== 'ani' && numberedTooniboy.length === 0 ? '<div class="empty-msg">[MAIN] doesn\'t have this stream</div>' : ''}
+
+        ${type === 'ani' && reanimeStreams.length > 0 ? `
           <div class="group"><span class="group-label">SUB</span><div class="btn-grid">${reanimeStreams.filter(s=>s.type==='sub').map((s, i) => renderBtn(s, i === 0 && reanimeStreams.length > 0)).join('')}</div></div>
           <div class="group"><span class="group-label">DUB</span><div class="btn-grid">${reanimeStreams.filter(s=>s.type==='dub').map((s, i) => renderBtn(s, false)).join('')}</div></div>
         ` : ''}
+        ${type === 'ani' && reanimeStreams.length === 0 ? '<div class="empty-msg">[MAIN HD] doesn\'t have this stream</div>' : ''}
       </div>
 
       <div class="server-content" id="tab-embeds">
@@ -160,14 +164,14 @@ export function generatePlayerHTML(
 
       ${type === 'ani' ? `
       <div class="server-content" id="tab-vs-embed">
-        ${aniEmbeds.filter(e=>e.server.includes('Anixo')).length > 0 ? `
-          <div class="group"><span class="group-label">SUB</span><div class="btn-grid">${aniEmbeds.filter(e=>e.server.includes('Anixo') && e.type==='sub').map((s, i) => renderBtn(s, false)).join('')}</div></div>
-          <div class="group"><span class="group-label">DUB</span><div class="btn-grid">${aniEmbeds.filter(e=>e.server.includes('Anixo') && e.type==='dub').map((s, i) => renderBtn(s, false)).join('')}</div></div>
+        ${aniEmbeds.filter(e=>e.server.includes('Vidstream')).length > 0 ? `
+          <div class="group"><span class="group-label">SUB</span><div class="btn-grid">${aniEmbeds.filter(e=>e.server.includes('Vidstream') && e.type==='sub').map((s, i) => renderBtn(s, false)).join('')}</div></div>
+          <div class="group"><span class="group-label">DUB</span><div class="btn-grid">${aniEmbeds.filter(e=>e.server.includes('Vidstream') && e.type==='dub').map((s, i) => renderBtn(s, false)).join('')}</div></div>
         ` : '<div class="empty-msg">No streams found</div>'}
       </div>
 
       <div class="server-content" id="tab-h-embed">
-        ${aniEmbeds.filter(e=>e.server.includes('Vidwave')).length > 0 ? aniEmbeds.filter(e=>e.server.includes('Vidwave')).map((s, i) => renderBtn(s, false)).join('') : '<div class="empty-msg">No streams found</div>'}
+        ${aniEmbeds.filter(e=>e.server === 'H-PLAY').length > 0 ? aniEmbeds.filter(e=>e.server === 'H-PLAY').map((s, i) => renderBtn(s, false)).join('') : '<div class="empty-msg">No streams found</div>'}
       </div>
       ` : ''}
 
@@ -176,21 +180,23 @@ export function generatePlayerHTML(
 
   <script>
     const floatBtn = document.getElementById('float-btn');
+    const wrapper = document.getElementById('player-wrapper');
     const menu = document.getElementById('server-menu');
     const iframe = document.getElementById('video-frame');
     
-    // 🎯 Load Saved Position with Boundaries check (Fixes lost button)
-    const btnSize = 44;
+    const btnSize = 40; // Updated to match CSS
     const savedPos = localStorage.getItem('btn_pos');
+    
+    // 🎯 Load Saved Position with Boundary Check
     if (savedPos) {
       const { x, y } = JSON.parse(savedPos);
-      // Check if the saved position is within the screen
-      if (x >= 0 && x <= window.innerWidth - btnSize && y >= 0 && y <= window.innerHeight - btnSize) {
+      // Ensure saved position is within current wrapper boundaries
+      if (x >= 0 && x <= wrapper.clientWidth - btnSize && y >= 0 && y <= wrapper.clientHeight - btnSize) {
         floatBtn.style.left = x + 'px';
         floatBtn.style.top = y + 'px';
         floatBtn.style.right = 'auto';
       } else {
-        localStorage.removeItem('btn_pos'); // Clear invalid position
+        localStorage.removeItem('btn_pos');
       }
     }
 
@@ -216,34 +222,29 @@ export function generatePlayerHTML(
     function switchServer(url, btn, serverName) {
       document.querySelectorAll('.srv-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      
-      // 🎯 Directly change iframe src (No loading screen, No setTimeout delay)
-      iframe.src = url;
-      
+      iframe.src = url; // Direct switch
       closeMenu();
     }
 
-    // 🎯 Pointer Events for Tap & Drag (Fixes touch issues)
+    // 🎯 Drag Logic (Optimized & Boundary Constrained)
     let pressTimer;
     let isDragging = false;
     let startX, startY, initialX, initialY;
 
     floatBtn.addEventListener('pointerdown', (e) => {
-      // Ignore right clicks
       if (e.button !== 0 && e.pointerType === 'mouse') return;
-      
-      e.preventDefault(); // Prevents text selection & scroll during drag
+      e.preventDefault(); 
       
       startX = e.clientX;
       startY = e.clientY;
       initialX = floatBtn.offsetLeft;
       initialY = floatBtn.offsetTop;
       
-      // Long press to drag (2 seconds)
+      // Minimum Hold: 1 Second
       pressTimer = setTimeout(() => {
         isDragging = true;
-        floatBtn.style.opacity = '1'; // Visual cue for drag mode
-      }, 2000);
+        floatBtn.style.opacity = '1';
+      }, 1000);
     });
 
     window.addEventListener('pointermove', (e) => {
@@ -251,11 +252,11 @@ export function generatePlayerHTML(
         let newX = initialX + (e.clientX - startX);
         let newY = initialY + (e.clientY - startY);
 
-        // 🎯 Boundary limits (Keeps button on screen)
+        // Strict Boundaries based on #player-wrapper
         if (newX < 0) newX = 0;
         if (newY < 0) newY = 0;
-        if (newX > window.innerWidth - btnSize) newX = window.innerWidth - btnSize;
-        if (newY > window.innerHeight - btnSize) newY = window.innerHeight - btnSize;
+        if (newX > wrapper.clientWidth - btnSize) newX = wrapper.clientWidth - btnSize;
+        if (newY > wrapper.clientHeight - btnSize) newY = wrapper.clientHeight - btnSize;
 
         floatBtn.style.left = newX + 'px';
         floatBtn.style.top = newY + 'px';
@@ -267,20 +268,16 @@ export function generatePlayerHTML(
       clearTimeout(pressTimer);
       
       if (isDragging) {
-        // Drag ended
         isDragging = false;
         floatBtn.style.opacity = '0.6';
-        // Save new position
         localStorage.setItem('btn_pos', JSON.stringify({ x: floatBtn.offsetLeft, y: floatBtn.offsetTop }));
       } else {
-        // It was a tap (less than 2s)
-        // Only toggle if the pointer didn't move much
+        // Tap response (only if not moved)
         if (Math.abs(e.clientX - startX) < 10 && Math.abs(e.clientY - startY) < 10) {
           toggleMenu();
         }
       }
     });
-
   </script>
 </body>
 </html>`;
