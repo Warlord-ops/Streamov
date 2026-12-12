@@ -19,23 +19,23 @@ export function getTmdbEmbeds(
 export function getAnimeEmbeds(anilistId: string, episode: string): StreamLink[] {
   const embeds: StreamLink[] = [];
   
-  // Vidwave (Hindi)
+  // H-PLAY (Vidwave Hindi)
   embeds.push({
-    server: 'Vidwave Hindi',
+    server: 'H-PLAY',
     url: `https://embed.vidwave.sbs/anime/hindi/${anilistId}/${episode}`,
     source: 'embed',
   });
 
-  // Anixo (3 Servers x Sub/Dub)
+  // VS EMBED (Anixo/Vidstream)
   for (let i = 1; i <= 3; i++) {
     embeds.push({
-      server: `Anixo VS-${i} Sub`,
+      server: `Vidstream - ${i}`,
       url: `https://anixo.buzz/embed/ani/${anilistId}/${episode}?track=sub&server=${i}`,
       source: 'embed',
       type: 'sub'
     });
     embeds.push({
-      server: `Anixo VS-${i} Dub`,
+      server: `Vidstream - ${i}`,
       url: `https://anixo.buzz/embed/ani/${anilistId}/${episode}?track=dub&server=${i}`,
       source: 'embed',
       type: 'dub'
